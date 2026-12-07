@@ -94,8 +94,10 @@ a false restock and never opens an issue on a guess.
 A live FastAPI backend serves this data — see `docs/backend.md` for the
 full API reference.
 
-- **Live API base URL:** `https://<railway-domain>` — paste the Railway
-  public domain here once Railway assigns it; no domain has been invented.
+- **Live API base URL:** `https://rtx-5090-founders-edition-tracker-production.up.railway.app`
+  — the Railway public domain (verified live 2026-12-07). The Pages site
+  fetches this API first and falls back to the repo data files if it is
+  unreachable; see `docs/backend.md`.
 - Endpoints: `GET /` (health), `GET /api/status`, `GET /api/restocks`,
   `GET /api/forecast`, `GET /api/daily?limit=30`,
   `GET /api/check` (live on-demand retailer check, cached 60s),
