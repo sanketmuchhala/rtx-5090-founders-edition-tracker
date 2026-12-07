@@ -24,7 +24,8 @@ Gigabyte Gaming OC), about 3.3x MSRP.
 
 | Path | What it is |
 |---|---|
-| `data/rtx-5090-fe-restocks.csv` | Verified FE-at-MSRP availability events (6 rows, 4 confirmed dates) |
+| `data/rtx-5090-fe-restocks.csv` | Verified FE-at-MSRP availability events (14 rows, 12 event dates) |
+| `data/rtx-5090-fe-tracker-sightings.csv` | NowInStock US Best Buy in-stock sighting days (56 rows) |
 | `data/rtx-5090-fe-daily-availability.csv` | Daily series, 2025-01-30 → 2026-12-07 (677 rows) |
 | `data/rtx-5090-fe-restocks-excluded.csv` | Things deliberately left out, with reasons |
 | `data/timesfm-forecast.csv` | 30-day forecast table (Dec 8, 2026 – Jan 6, 2027) |
@@ -32,7 +33,7 @@ Gigabyte Gaming OC), about 3.3x MSRP.
 | `docs/dataset.md` | Sources, methods, what is confirmed vs unknown, traps found |
 | `docs/forecast.md` | TimesFM forecast, baseline comparison, limitations |
 | `docs/auto-buy.md` | How auto-buy connects (tracker only — buying is separate) |
-| `scripts/forecast_timesfm.py` | Runnable forecast script (TimesFM 2.5 + weekday baseline) |
+| `scripts/forecast_timesfm.py` | Runnable forecast script (forecast-v3 + TimesFM 2.5) |
 | `scripts/check_stock.py` | Stock checker run by GitHub Actions every 15 minutes |
 | `index.html` | GitHub Pages tracker site (this repo, served from `main`) |
 | `.github/workflows/check-stock.yml` | Scheduled stock check + restock detection |
@@ -44,32 +45,48 @@ Gigabyte Gaming OC), about 3.3x MSRP.
 
 ## Restock history — the honest version
 
-Only **4 confirmed FE-at-MSRP dates in 677 days**:
+**64 event days in 677 days** (Dec 7, 2026 validation — the old "4 dates"
+was wrong; see `docs/dataset.md` for the full validation):
 
 | Date | Retailer | Evidence |
 |---|---|---|
 | Thu 2025-01-30 | Best Buy + NVIDIA | Launch; sold out within minutes |
+| Wed 2025-02-12 | Best Buy | Buyer reviews + NowInStock flips |
+| Thu 2025-02-20 | NVIDIA | VPA US enrollment opened (invites only) |
+| Wed–Thu 2025-02-26–27 | NVIDIA | First VPA invite wave; 18 Reddit users confirmed |
 | Thu 2025-04-17 | Best Buy | HardForum + Best Buy Q&A; no HotStock alert fired |
+| Fri 2025-05-09 | Best Buy | Facebook post, 21 comments; sold out in ~60–100 sec |
+| Thu 2025-08-28 | Best Buy | NowInStock + TrackaLacker Instagram same day |
 | Thu–Sun 2026-08-06–09 | NVIDIA (QuakeCon, in person) | Verified Priority Access IRL, Grapevine TX |
-| Wed 2026-09-16 | Best Buy | Monity caught Sold Out → Add to Cart |
+| Fri–Sun 2026-09-04–06 | NVIDIA (PAX West, in person) | VPA IRL codes; 5090 codes sold out by Sep 6 |
 
-Best Buy gaps: 77 days, then **517 days** (Apr 2025 → Sep 2026) between
-*verified* events. 669 of 677 days are honestly marked `unknown` in the daily
-CSV, not "out of stock" — trackers miss drops, and no public tracker publishes
-a complete FE-only history. See `docs/dataset.md` for the traps that were
-excluded (notably: TrackaLacker's "in stock" flips are Best Buy **Canada** at
-CAD $2,936.93, not US).
+Plus **56 NowInStock Best Buy sighting days** (mostly 1–3-minute flickers,
+Jan 2025–Feb 2026) in `data/rtx-5090-fe-tracker-sightings.csv`.
+
+The shape is a **regime break**: dense, roughly weekly drops Jan 2025–Feb
+2026, then a hard stop — last online sighting Feb 2, 2026, 308 days of
+nothing online to Dec 7, 2026. The old "Sep 16, 2026 Best Buy restock"
+(Monity) was **downgraded to excluded** on validation: no tracker or press
+corroboration, contradicted by same-day reporting. 608 of 677 days are
+honestly marked `unknown` in the daily CSV, not "out of stock" — trackers
+miss drops, and no public tracker publishes a complete FE-only history.
+See `docs/dataset.md` for the traps that were excluded (notably:
+TrackaLacker's "in stock" flips are Best Buy **Canada** at CAD $2,936.93,
+not US).
 
 ## Forecast
 
-**Trust forecast-v2, not TimesFM, here.** Best window: **Thu Dec 10, 2026,
-08:30–09:15 PT, 3.2% per day, low confidence** (3 Thursday event days out of
-97 Thursdays), then Thu Dec 17 at the same time, then Fri Dec 11 morning.
-Expected restocks in 30 days: 0.28 (~25% chance of at least one). v2 beats
-v1 on backtest (Brier 0.0094 vs 0.0096, log loss 0.068 vs 0.104) — a small,
-real improvement, not a breakthrough. TimesFM 2.5 forecasts essentially zero
-every day — it collapses to "almost always zero" on a series with 7 ones in
-677 days. Full detail, backtest table and buyer action plan: `docs/forecast.md`.
+**Trust forecast-v3, not TimesFM, here.** Best window: **Thu Dec 10, 2026,
+08:30–09:15 PT, 0.8% per day, low confidence** (trailing 90 days hold zero
+online events — every day is the smoothed floor; Thu Dec 17 and Fri Dec 11
+tie). Expected online restocks in 30 days: 0.23 (~21% chance of at least
+one). v3 beats v1 and v2 on the rebuilt 64-event backtest (online Brier
+0.0721 vs 0.0782 / 0.0815, log loss 0.261 vs 0.367 / 0.385) — v2's
+30-day cooldown is now proven wrong by drops that clustered days apart.
+The top window changed materially: v2 said Dec 10 at 3.2%; v3 says 0.8%.
+TimesFM 2.5 forecasts essentially zero every day — it collapses to
+"almost always zero" on a sparse binary series. Full detail, backtest
+table and buyer action plan: `docs/forecast.md`.
 
 ## How auto-buy connects
 
