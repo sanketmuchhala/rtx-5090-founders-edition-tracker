@@ -27,7 +27,8 @@ Paste the real domain into `README.md` and `index.html` once Railway assigns it.
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (the one-off TimesFM 2.5 + baseline forecast). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
 | `/api/check` | GET | Live fetch of the Best Buy SKU 6614151 page and the NVIDIA Marketplace page (10s timeout each, browser User-Agent). Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
-| `/api/forecast/refresh` | POST | Recomputes the **weekday-baseline** forecast only (pure Python, from the daily CSV: event rate per weekday, next 30 days from the last data date). Returns the rows, expected events in 30 days, best day, and weekday rates. Reports whether `timesfm` is installed, but does not run TimesFM live. |
+| `/api/forecast/refresh` | POST | Recomputes the **weekday-baseline** forecast only (pure Python, from the daily CSV: event rate per weekday, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
+| `/api/forecast/evaluate` | GET | Walk-forward backtest of the weekday baseline against the 677-day daily series (pure Python, no ML download). See "Forecast evaluation" below. |
 
 Example responses:
 
@@ -68,6 +69,62 @@ pip install -r requirements.txt
 uvicorn api.app:app --reload --port 8000
 # then: curl http://127.0.0.1:8000/ ; curl http://127.0.0.1:8000/api/status
 ```
+
+## Forecast evaluation — why a lot of predictions fail
+
+The forecast is weak and the backtest proves it. These numbers are computed
+live by `GET /api/forecast/evaluate` (walk-forward, 30-day warmup, weekday
+rate from prior days only — no peeking). They were last reproduced
+2026-12-07 from the 677-day daily series (7 event days):
+
+- **Brier score 0.0096, vs 0.0103 for always predicting zero.** Improvement
+  of only ~0.0007. The model barely beats doing nothing.
+- **Log loss 0.104** — flattered by the ~670 non-event days it gets right
+  for free; it is badly wrong on the event days themselves.
+- **At p > 0.02 (i.e. Thursdays): 2 hits, ~90 false alarms, 4 missed.**
+  Precision 0.022, recall 0.333 (2 of 6 in-window events; the Jan 30, 2025
+  launch falls in the warmup window). In-sample the numbers look slightly
+  better (3 hits, 94 false alarms, precision 0.031, recall 0.429) — that
+  is the optimistic version, do not quote it.
+- **Why it misses:** 4 of the 7 event days are the Aug 6–9, 2026 QuakeCon
+  in-person cluster — a one-off event, unpredictable from weekday alone.
+  The other misses are the same story: restocks are driven by NVIDIA /
+  Best Buy decisions, not by the calendar.
+- **TimesFM 2.5** forecasts essentially zero every day on this series
+  (max 0.0001). It collapses to "almost always zero" with 7 ones in 677
+  days. That is not a bug in the run — it is what a sequence model does
+  with a series this sparse.
+- **Confidence intervals are wide.** Thursday's rate is 3/97 = 0.0309, but
+  its Wilson 95% interval is [0.0106, 0.087]. The refresh endpoint returns
+  these per-day intervals — read them, not just the point estimate.
+- **Everything here is a lower bound.** 669 of 677 days are `unknown`, and
+  unobserved restocks are counted as no-restock, so the true rate is higher
+  than any number above. No probability has been inflated to make this
+  look better, and no restock events have been invented.
+
+### What would actually improve the forecast
+
+1. **More verified events.** The binding constraint is 7 event days.
+   Nothing statistical fixes that; only time and better tracker coverage
+   do. Every new verified FE-at-MSRP date tightens the weekday rates.
+2. **Better tracker coverage / fewer `unknown` days.** The 15-minute
+   checker and this API's live check reduce unknowns going forward, but
+   they cannot recover drops that happened before they existed.
+3. **Partner-card signals as a separate series — never mixed into the FE
+   series.** Partner 5090s restock more often; their timing may lead FE
+   drops. That is a hypothesis to test as its own series, not a reason to
+   pollute the FE-only history with non-FE availability.
+4. **Event-driven features, when there is data for them:** NVIDIA
+   announcements, Best Buy drop windows (Thu 08:15–09:30 PT anecdote),
+   VPA waves. With 7 events none of these can be fitted honestly yet.
+5. **A proper probabilistic model** (e.g. a survival / point-process
+   model with the 517-day gap handled explicitly) — only once the event
+   count is materially larger. Until then, the weekday baseline + wide
+   intervals is the honest ceiling.
+
+Until one of those lands, treat the forecast as "which mornings are least
+unlikely" — Thursdays first — and rely on the live stock checks, not on
+the forecast, to catch a drop.
 
 ## Limitations — read this before trusting the API
 
