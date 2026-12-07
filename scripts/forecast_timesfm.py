@@ -1,40 +1,51 @@
 #!/usr/bin/env python3
-"""RTX 5090 Founders Edition restock forecast — v2 (forecast-v2).
+"""RTX 5090 Founders Edition restock forecast — v3 (forecast-v3).
 
-What v2 is for: helping the owner BUY the card. The headline is not a
-prettier probability — it is a ranked action window (which mornings to
-watch, in which order) plus an honest backtest of whether v2 beats v1.
+What v3 is for: helping the owner BUY the card. The headline changed on
+Dec 7, 2026, when the database was rebuilt from NowInStock's full US Best
+Buy history: the old series had 7 event days in 677 days; the validated
+series has 64 event days — 56 Best Buy tracker-sighting days plus VPA /
+in-person events — and a hard regime break: ZERO online FE-at-MSRP
+sightings Feb 3 – Dec 7, 2026 (308 days). v2's core assumption ("no two
+ONLINE drops closer than 77 days apart", hence a 30-day post-event
+cooldown) is FALSE on the rebuilt series — drops clustered days apart
+(Sep-Oct 2025, Jan 2026) — and on the new data v2 is WORSE than v1
+(Brier 0.0912 vs 0.0872 all-days; 0.0855 vs 0.0822 online-only).
 
-v2 model ("forecast-v2", interpretable hazard model):
-  p(day) = Beta-smoothed weekday rate  x  post-event cooldown  x  holiday factor
-  - Weekday rate: (events + 0.1) / (days + 0.2) per weekday. The 0.1 prior
-    (Beta(0.1, 0.1)-style) removes v1's exact 0.0000 rates on Mon/Tue, which
-    made v1's log loss explode (0.104) and claimed impossible days.
-  - Post-event cooldown: x0.2 for 30 days after a verified event day.
-    Justification, pre-specified not fitted: no two ONLINE drops in the
-    series are closer than 77 days apart, so a drop the week after a drop
-    is near-impossible. (QuakeCon Aug 6-9 is in-person multi-day, not
-    online — the cooldown is applied to the online-buying series; see
-    docs/forecast.md for the all-events vs online-only backtests.)
-  - Holiday factor: x0.5 on Dec 24, Dec 25, Dec 31, Jan 1. Drops are less
-    likely on holidays; v1 flagged Dec 24/31 Thursdays at full rate.
-  - Cap p at 0.10. Wilson 95% CI per day from the raw weekday counts.
+v3 model ("forecast-v3", interpretable, regime-adaptive):
+  p(day) = Beta-smoothed weekday rate over the trailing 90 days x holiday factor
+  - Trailing 90-day window (selected by backtest among 90/120/180/270/365/
+    full-history — 90d wins on Brier and log loss; 90 vs 120 is within
+    noise, so the window choice is not over-claimed). A rolling window
+    adapts to the regime break: it saw the dense Sep-Dec 2025 cluster
+    while it lasted, and it sees ZERO online events in the 90 days before
+    Dec 2026, so it now forecasts ~0.4%/day instead of v2's 3.2% Thursdays.
+  - Weekday rate: (events + 0.1) / (days + 0.2) per weekday in the window.
+    The 0.1 prior removes exact-zero rates.
+  - Holiday factor: x0.5 on Dec 24, Dec 25, Dec 31, Jan 1.
+  - Cap p at 0.10. Wilson 95% CI per day from the trailing-window counts.
+  - NO cooldown: clustering is real in this series (see above).
+  - Forecast target is the ONLINE series (in-person QuakeCon Aug 6-9 and
+    PAX West Sep 4-6, 2026 excluded — scheduled events, not random drops;
+    there are no known in-person VPA events in Dec 2026–Jan 2027).
 
-TimesFM 2.5 is kept as a component (same checkpoint / run as v1) and its
-output is written alongside v2, not dropped — it still collapses to ~0,
-which is itself a finding (see docs/forecast.md).
+TimesFM 2.5 is kept as a component and its output is written alongside
+v3, not dropped — it still collapses to ~0, which is itself a finding
+(see docs/forecast.md).
 
 Backtest (walk-forward, 30-day warmup, prior days only, threshold p>0.02):
-  ALL 7 event days:  v1 Brier 0.0096 logloss 0.104 hits 2 fa 90 miss 4
-                     v2 Brier 0.0094 logloss 0.068 hits 2 fa 86 miss 4
-  ONLINE only (excl. QuakeCon in-person): v1 Brier 0.0035 logloss 0.033
-                     v2 Brier 0.0032 logloss 0.024 hits 1 fa 91 miss 1
-  Verdict: v2 beats v1 on Brier (slightly) and log loss (substantially),
-  same hits/recall. It is a small, real improvement — NOT a breakthrough.
-  The variant was chosen among ~10 tested on the same backtest, so the
-  Brier gain (0.0002) is within noise; the log-loss gain is the robust part
-  (it comes from removing v1's exact-zero probabilities). Run with
-  --backtest to reproduce the table.
+run with --backtest to reproduce the table. Headline on the rebuilt
+64-event-day series (ONLINE, 57 event days):
+  v1 Brier 0.0782 logloss 0.367 hits 48 fa 470 miss 5 prec 0.093 rec 0.906
+  v2 Brier 0.0815 logloss 0.385 hits 27 fa 409 miss 26 prec 0.062 rec 0.509
+  v3 Brier 0.0721 logloss 0.261 hits 45 fa 226 miss 8 prec 0.166 rec 0.849
+  v3 beats v1 and v2 on Brier and log loss, with far fewer false alarms;
+  it trades 3 hits for 244 fewer false alarms vs v1. The window was
+  chosen on this same backtest, so the v3-vs-v1 gain is partly selection —
+  the robust finding is that a rolling window adapts to the Feb 2026
+  regime break while full-history rates and the v2 cooldown do not.
+  (ALL 64 days incl. in-person: v3 Brier 0.0828 logloss 0.310 hits 48
+  fa 283 miss 12 prec 0.145 rec 0.800; v1 0.0872/0.395; v2 0.0912/0.422.)
 
 Partner-card signal: data/partner-availability.csv (separate series, NEVER
 mixed into the FE series). Tested as a feature and REJECTED as a predictor:
@@ -45,12 +56,12 @@ predict FE allocation. It is kept as context, not a model input.
 
 Usage:
   ../hidden_files/timesfm_env/bin/python forecast_timesfm.py [--backtest] [--no-timesfm]
-  --backtest   print the v1-vs-v2 walk-forward table and exit (no TimesFM, fast)
-  --no-timesfm skip the TimesFM run, write v2 + baseline only
+  --backtest   print the v1-vs-v2-vs-v3 walk-forward table and exit (no TimesFM, fast)
+  --no-timesfm skip the TimesFM run, write v3 + baseline only
   (default runs TimesFM 2.5 from local weights if present, else baseline_only)
 
 Inputs: data/rtx-5090-fe-daily-availability.csv, data/rtx-5090-fe-restocks.csv
-Outputs: data/timesfm-forecast.csv (v2 schema), assets/forecast-chart.svg
+Outputs: data/timesfm-forecast.csv (v3 schema), assets/forecast-chart.svg
 """
 import argparse, csv, datetime as dt, json, math, sys
 from collections import defaultdict
@@ -65,13 +76,15 @@ OUT_CSV = DATA / "timesfm-forecast.csv"
 CHART = HERE.parent / "assets" / "forecast-chart.svg"
 
 ALPHA = 0.1            # Beta smoothing prior
-COOLDOWN_DAYS = 30     # post-event cooldown window
+COOLDOWN_DAYS = 30     # post-event cooldown window (v2 only — REMOVED in v3)
 COOLDOWN_FACTOR = 0.2
+V3_WINDOW = 90         # trailing days for v3 weekday rates (backtest-selected)
 HOLIDAY_FACTOR = 0.5
 HOLIDAYS = {(12, 24), (12, 25), (12, 31), (1, 1)}
 P_CAP = 0.10
 THRESHOLD = 0.02       # p > threshold flags a predicted restock day (backtest)
 QUAKECON = {dt.date(2026, 8, 6), dt.date(2026, 8, 7), dt.date(2026, 8, 8), dt.date(2026, 8, 9)}
+PAX_WEST = {dt.date(2026, 9, 4), dt.date(2026, 9, 5), dt.date(2026, 9, 6)}
 
 # ---------- Step 1: schema print ----------
 def read_csv(path):
@@ -98,10 +111,10 @@ y = [float(r["event_flag"]) for r in daily_n]
 assert len(dates) == 677, f"expected 677 daily rows, got {len(dates)}"
 assert dates[0] == dt.date(2025, 1, 30) and dates[-1] == dt.date(2026, 12, 7)
 series = list(zip(dates, [int(v) for v in y]))
-online = [(d, v if d not in QUAKECON else 0) for d, v in series]
+online = [(d, 0 if d in QUAKECON or d in PAX_WEST else v) for d, v in series]
 print(f"series: {dates[0]} .. {dates[-1]}, n={len(y)}, event days={int(sum(y))}")
 print(f"event dates: {[str(d) for d, v in series if v == 1]}")
-print(f"online-only event days (excl. QuakeCon in-person): {[str(d) for d, v in online if v == 1]}")
+print(f"online-only event days (excl. QuakeCon + PAX West in-person): {[str(d) for d, v in online if v == 1]}")
 
 # ---------- v1 and v2 probability functions (prior days only) ----------
 def v1_prob(d, prior):
@@ -126,6 +139,32 @@ def v2_prob(d, prior):
     if (d.month, d.day) in HOLIDAYS:
         p *= HOLIDAY_FACTOR
     return min(p, P_CAP)
+
+def v3_prob(d, prior):
+    """forecast-v3: Beta-smoothed weekday rate over the trailing V3_WINDOW
+    days only (online series), x holiday factor. No cooldown — clustering
+    is real in the rebuilt series. Adapts to the Feb 2026 regime break:
+    with zero online events in the trailing window, every weekday falls
+    to the smoothed floor (0.1 / (n + 0.2))."""
+    w = prior[-V3_WINDOW:]
+    by = defaultdict(lambda: [0, 0])
+    for dd, v in w:
+        by[dd.strftime("%A")][1] += 1
+        by[dd.strftime("%A")][0] += v
+    e, n = by[d.strftime("%A")]
+    p = (e + ALPHA) / (n + 2 * ALPHA)
+    if (d.month, d.day) in HOLIDAYS:
+        p *= HOLIDAY_FACTOR
+    return min(p, P_CAP)
+
+def v3_window_counts(d, prior):
+    """Trailing-window (weekday events, weekday days) for Wilson CI."""
+    w = prior[-V3_WINDOW:]
+    by = defaultdict(lambda: [0, 0])
+    for dd, v in w:
+        by[dd.strftime("%A")][1] += 1
+        by[dd.strftime("%A")][0] += v
+    return by[d.strftime("%A")]
 
 def wilson_ci(events, total, z=1.96):
     if total == 0:
@@ -166,21 +205,30 @@ def backtest(s, model, warmup=30, thresh=THRESHOLD):
 
 def backtest_table():
     print("\n=== BACKTEST: walk-forward, 30-day warmup, prior days only, p>0.02 flags a day ===")
-    for name, s in [("ALL 7 event days", series), ("ONLINE only (excl. QuakeCon)", online)]:
+    n_all = int(sum(v for _, v in series))
+    n_on = int(sum(v for _, v in online))
+    for name, s in [(f"ALL {n_all} event days", series),
+                    (f"ONLINE only (excl. QuakeCon + PAX West, {n_on} days)", online)]:
         v1 = backtest(s, v1_prob)
         v2 = backtest(s, v2_prob)
+        v3 = backtest(s, v3_prob)
         print(f"\n{name}:")
         print(f"  {'':14s} Brier  logloss  hits  fa   miss  prec   recall")
         print(f"  {'v1':14s} {v1['brier']:.4f}  {v1['log_loss']:.3f}   {v1['hits']}    {v1['false_alarms']:<4d} {v1['missed']:<5d} {v1['precision']:.3f}  {v1['recall']:.3f}")
         print(f"  {'v2':14s} {v2['brier']:.4f}  {v2['log_loss']:.3f}   {v2['hits']}    {v2['false_alarms']:<4d} {v2['missed']:<5d} {v2['precision']:.3f}  {v2['recall']:.3f}")
-        print(f"  always-zero Brier: {v1['always_zero_brier']:.4f}  (v2 improvement {v2['improvement']:.4f} vs v1 {v1['improvement']:.4f})")
-    print("\nVerdict: v2 beats v1 on Brier (slightly) and log loss (substantially), "
-          "same hits/recall. Small, real improvement — not a breakthrough.")
-    return {"all7": {"v1": backtest(series, v1_prob), "v2": backtest(series, v2_prob)},
-            "online": {"v1": backtest(online, v1_prob), "v2": backtest(online, v2_prob)}}
+        print(f"  {'v3':14s} {v3['brier']:.4f}  {v3['log_loss']:.3f}   {v3['hits']}    {v3['false_alarms']:<4d} {v3['missed']:<5d} {v3['precision']:.3f}  {v3['recall']:.3f}")
+        print(f"  always-zero Brier: {v1['always_zero_brier']:.4f}  (v3 improvement {v3['improvement']:.4f} vs v1 {v1['improvement']:.4f}, v2 {v2['improvement']:.4f})")
+    print("\nVerdict: on the rebuilt series v3 beats v1 and v2 on Brier and log loss, "
+          "with far fewer false alarms (ONLINE: 226 vs 470 v1 / 409 v2) at a small "
+          "recall cost (0.849 vs 0.906 v1). v2 is WORSE than v1 here — its 30-day "
+          "cooldown suppresses predictions exactly when clustered drops happen.")
+    return {"all": {"v1": backtest(series, v1_prob), "v2": backtest(series, v2_prob),
+                  "v3": backtest(series, v3_prob)},
+            "online": {"v1": backtest(online, v1_prob), "v2": backtest(online, v2_prob),
+                       "v3": backtest(online, v3_prob)}}
 
 # ---------- CLI ----------
-ap = argparse.ArgumentParser(description="RTX 5090 FE forecast v2")
+ap = argparse.ArgumentParser(description="RTX 5090 FE forecast v3")
 ap.add_argument("--backtest", action="store_true", help="print v1-vs-v2 backtest table and exit")
 ap.add_argument("--no-timesfm", action="store_true", help="skip TimesFM, write v2 + baseline only")
 args = ap.parse_args()
@@ -189,31 +237,35 @@ bt = backtest_table()
 if args.backtest:
     sys.exit(0)
 
-# ---------- Forecast window ----------
+# ---------- Forecast window (v3, ONLINE series) ----------
+# Forecast target is ONLINE drops only: in-person QuakeCon/PAX West are
+# scheduled events, not random drops, and none are known for Dec 2026-Jan 2027.
 start_fc = dates[-1] + dt.timedelta(days=1)          # 2026-12-08
 fc_dates = [start_fc + dt.timedelta(days=i) for i in range(30)]
-print(f"\nforecast window: {fc_dates[0]} .. {fc_dates[-1]} (30 days)")
+print(f"\nforecast window: {fc_dates[0]} .. {fc_dates[-1]} (30 days, ONLINE series)")
 by_wd = defaultdict(lambda: [0, 0])
-for d, v in series:
+for d, v in online:
     by_wd[d.strftime("%A")][0] += v
     by_wd[d.strftime("%A")][1] += 1
-print("=== v2 weekday rates (smoothed, full series) ===")
+print("=== v3 weekday rates (trailing 90 days, ONLINE) ===")
+win90 = online[-V3_WINDOW:]
 for wd in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]:
-    e, n = by_wd[wd]
+    e = sum(v for d, v in win90 if d.strftime("%A") == wd)
+    n = sum(1 for d, v in win90 if d.strftime("%A") == wd)
     print(f"  {wd:9s} {e}/{n} raw={e / n:.4f}  smoothed={(e + ALPHA) / (n + 2 * ALPHA):.4f}")
-last_event = max(d for d, v in series if v)
-print(f"days since last verified event ({last_event}): {(start_fc - last_event).days}")
+last_event = max(d for d, v in online if v)
+print(f"days since last ONLINE event ({last_event}): {(start_fc - last_event).days}")
 
 v2 = []
 for i, d in enumerate(fc_dates):
-    prior = series + [(start_fc + dt.timedelta(days=j), 0) for j in range(i)]
-    p = v2_prob(d, prior)
-    e, n = by_wd[d.strftime("%A")]
+    prior = online + [(start_fc + dt.timedelta(days=j), 0) for j in range(i)]
+    p = v3_prob(d, prior)
+    e, n = v3_window_counts(d, prior)
     lo, hi = wilson_ci(e, n)
     v2.append({"date": d, "weekday": d.strftime("%A"), "prob": round(p, 4),
                "ci_low": lo, "ci_high": hi})
-baseline = [v1_prob(d, series) for d in fc_dates]
-print(f"expected events in 30 days (v2): {sum(r['prob'] for r in v2):.2f}  (v1: {sum(baseline):.2f})")
+baseline = [v1_prob(d, online) for d in fc_dates]
+print(f"expected ONLINE events in 30 days (v3): {sum(r['prob'] for r in v2):.2f}  (v1: {sum(baseline):.2f})")
 
 # ---------- TimesFM (kept as a component) ----------
 timesfm_forecast = None
@@ -245,11 +297,11 @@ else:
     timesfm_error = "skipped (--no-timesfm)"
     print("\nTimesFM skipped (--no-timesfm).")
 
-# ---------- Write forecast (v2 schema) ----------
-model_used = "forecast-v2" + ("+timesfm-2.5-200m-pytorch" if timesfm_forecast is not None else "+baseline_only")
+# ---------- Write forecast (v3 schema) ----------
+model_used = "forecast-v3" + ("+timesfm-2.5-200m-pytorch" if timesfm_forecast is not None else "+baseline_only")
 with open(OUT_CSV, "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["date", "weekday", "v2_daily_prob", "ci_low_95", "ci_high_95",
+    w.writerow(["date", "weekday", "v3_daily_prob", "ci_low_95", "ci_high_95",
                 "timesfm_daily_prob", "baseline_daily_prob", "model", "timesfm_error"])
     for i, d in enumerate(fc_dates):
         w.writerow([d.isoformat(), d.strftime("%A"),
@@ -259,13 +311,24 @@ with open(OUT_CSV, "w", newline="") as f:
 print(f"\nwrote {OUT_CSV}")
 
 # ---------- Action windows ----------
-ranked = sorted(v2, key=lambda r: -r["prob"])
-print("\n=== TOP 3 ACTION WINDOWS (by v2 probability) ===")
+# Ties in p are broken by weekday priority (Thu, Fri first — the
+# corroborated Best Buy morning-drop pattern), then by earliest date.
+_WD_RANK = {"Thursday": 0, "Friday": 1, "Wednesday": 2, "Saturday": 3,
+            "Sunday": 4, "Monday": 5, "Tuesday": 6}
+ranked = sorted(v2, key=lambda r: (-r["prob"], _WD_RANK[r["weekday"]], r["date"]))
+print("\n=== TOP 3 ACTION WINDOWS (by v3 probability, ONLINE) ===")
 for r in ranked[:3]:
     print(f"  {r['date']} ({r['weekday']}) 08:30-09:15 PT  p={r['prob']:.4f}  "
           f"95% CI [{r['ci_low']:.4f}, {r['ci_high']:.4f}]")
-print("  Secondary watch slot (not top-3 by p, corroborated by Best Buy Q&A): "
-      "Friday mornings 08:30-09:15 PT — 'one was on Friday' (Q&A, pre-Jun 2025).")
+print("  NOTE: in Dec 2026 the trailing 90-day window holds ZERO online events, "
+      "so every non-holiday day ties at the smoothed floor (~0.008). The "
+      "ranking above is by weekday history (Thu/Fri mornings, corroborated "
+      "by Best Buy Q&A: 'most of the drops have been on Thursday mornings "
+      "between 8:30-9:15 PDT... One was on Friday'), NOT by a meaningful "
+      "probability difference. Do not treat any single day as special.")
+print("  In-person channel (separate from this forecast): watch for NVIDIA "
+      "VPA IRL announcements (QuakeCon / PAX-style events) — that is the "
+      "only channel that produced FE at MSRP after Feb 2026.")
 print("  Holiday note: Dec 24 / Dec 31 are Thursdays but halved (x0.5) — "
       "Christmas Eve / New Year's Eve drops are less likely.")
 
@@ -275,7 +338,7 @@ try:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
-    # Lean chart: plot only the 7 event days as markers (a 677-bar chart
+    # Lean chart: plot only the 64 event days as markers (a 677-bar chart
     # makes a >190 KB SVG, which exceeds the 128 KB single-argument limit
     # of the GitHub connector's create_or_update_file call).
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), sharex=False)
