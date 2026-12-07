@@ -57,6 +57,8 @@ app = FastAPI(title="RTX 5090 FE Tracker", version="1.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://sanketmuchhala.com",
+        "https://www.sanketmuchhala.com",
         "https://sanketmuchhala.github.io",
         "http://localhost:8000",
         "http://localhost:3000",
