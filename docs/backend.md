@@ -56,11 +56,12 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 | `/` | GET | Health: `{"service":"rtx-5090-fe-tracker","status":"ok","msrp_usd":1999}` |
 | `/api/status` | GET | `data/last-check.json` as JSON, plus repo name. Falls back to `unknown` if the file is missing. |
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
-| `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (the one-off TimesFM 2.5 + baseline forecast). |
+| `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v2 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
 | `/api/check` | GET | Live fetch of the Best Buy SKU 6614151 page and the NVIDIA Marketplace page (10s timeout each, browser User-Agent). Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
-| `/api/forecast/refresh` | POST | Recomputes the **weekday-baseline** forecast only (pure Python, from the daily CSV: event rate per weekday, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
-| `/api/forecast/evaluate` | GET | Walk-forward backtest of the weekday baseline against the 677-day daily series (pure Python, no ML download). See "Forecast evaluation" below. |
+| `/api/forecast/refresh` | POST | Recomputes **forecast-v2** (pure Python: Beta-smoothed weekday rate x 30-day post-event cooldown x holiday factor, from the daily CSV, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, top 3 action windows, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the v1-vs-v2 backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
+| `/api/forecast/evaluate` | GET | Walk-forward backtest, **v1 vs v2**, against the 677-day daily series (pure Python, no ML download), on both the all-7-event and online-only targets. See "Forecast evaluation" below. |
+| `/api/partner` | GET | `data/partner-availability.csv` as a JSON list — partner-card availability, a separate series. Tested as a predictor and rejected (see `docs/forecast.md`). |
 
 Example responses:
 
@@ -111,15 +112,14 @@ live by `GET /api/forecast/evaluate` (walk-forward, 30-day warmup, weekday
 rate from prior days only — no peeking). They were last reproduced
 2026-12-07 from the 677-day daily series (7 event days):
 
-- **Brier score 0.0096, vs 0.0103 for always predicting zero.** Improvement
-  of only ~0.0007. The model barely beats doing nothing.
-- **Log loss 0.104** — flattered by the ~670 non-event days it gets right
-  for free; it is badly wrong on the event days themselves.
-- **At p > 0.02 (i.e. Thursdays): 2 hits, ~90 false alarms, 4 missed.**
-  Precision 0.022, recall 0.333 (2 of 6 in-window events; the Jan 30, 2025
-  launch falls in the warmup window). In-sample the numbers look slightly
-  better (3 hits, 94 false alarms, precision 0.031, recall 0.429) — that
-  is the optimistic version, do not quote it.
+- **v2 beats v1 — slightly on Brier, substantially on log loss.**
+  All-7: v2 Brier 0.0094 vs v1 0.0096 (always-zero 0.0103); log loss 0.068
+  vs 0.104. Online-only: v2 Brier 0.0032 vs 0.0035; log loss 0.024 vs 0.033.
+- **At p > 0.02 (i.e. Thursdays): 2 hits, 86 false alarms (v2) vs 90 (v1),
+  4 missed.** Precision 0.023, recall 0.333 (2 of 6 in-window events; the
+  Jan 30, 2025 launch falls in the warmup window). In-sample the numbers
+  look slightly better (3 hits, 94 false alarms, precision 0.031, recall
+  0.429) — that is the optimistic version, do not quote it.
 - **Why it misses:** 4 of the 7 event days are the Aug 6–9, 2026 QuakeCon
   in-person cluster — a one-off event, unpredictable from weekday alone.
   The other misses are the same story: restocks are driven by NVIDIA /
@@ -129,7 +129,7 @@ rate from prior days only — no peeking). They were last reproduced
   days. That is not a bug in the run — it is what a sequence model does
   with a series this sparse.
 - **Confidence intervals are wide.** Thursday's rate is 3/97 = 0.0309, but
-  its Wilson 95% interval is [0.0106, 0.087]. The refresh endpoint returns
+  its Wilson 95% interval is [0.0106, 0.087]. The v2 point estimate for Thu is 0.0319. The refresh endpoint returns
   these per-day intervals — read them, not just the point estimate.
 - **Everything here is a lower bound.** 669 of 677 days are `unknown`, and
   unobserved restocks are counted as no-restock, so the true rate is higher
