@@ -318,6 +318,15 @@
           <a class="btn" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker" target="_blank" rel="noopener noreferrer">View Repo ↗</a>
         </div>
       </div>
+      <div class="panel">
+        <h3 class="panel-title">Live API (Railway)</h3>
+        <p class="panel-sub">A live FastAPI backend runs on Railway and serves the same data as JSON, plus an on-demand live stock check. This page is a static GitHub Pages site — it falls back to the repo files above if the API is unreachable.</p>
+        <ul class="spec-list">
+          <li><span class="spec-key">API Base URL</span><span class="spec-val"><code>https://&lt;railway-domain&gt;</code> — replace with the Railway public domain once assigned</span></li>
+          <li><span class="spec-key">Endpoints</span><span class="spec-val"><code>GET /api/status</code>, <code>/api/restocks</code>, <code>/api/forecast</code>, <code>/api/daily</code>, <code>/api/check</code>, <code>GET /api/forecast/evaluate</code></span></li>
+          <li><span class="spec-key">Reference</span><span class="spec-val"><a href="docs/backend.md">docs/backend.md</a></span></li>
+        </ul>
+      </div>
     </section>
 
     <footer class="footer">
