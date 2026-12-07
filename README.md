@@ -62,12 +62,14 @@ CAD $2,936.93, not US).
 
 ## Forecast
 
-**Trust the baseline, not TimesFM, here.** Best window: **Thursdays,
-especially Thu Dec 10, 2026, 08:30–09:15 PT, ~3.1% per day, low confidence**
-(3 Thursday event days out of 97 Thursdays). Expected restocks in 30 days:
-0.30 (~27% chance of at least one). TimesFM 2.5 forecasts essentially zero
+**Trust forecast-v2, not TimesFM, here.** Best window: **Thu Dec 10, 2026,
+08:30–09:15 PT, 3.2% per day, low confidence** (3 Thursday event days out of
+97 Thursdays), then Thu Dec 17 at the same time, then Fri Dec 11 morning.
+Expected restocks in 30 days: 0.28 (~25% chance of at least one). v2 beats
+v1 on backtest (Brier 0.0094 vs 0.0096, log loss 0.068 vs 0.104) — a small,
+real improvement, not a breakthrough. TimesFM 2.5 forecasts essentially zero
 every day — it collapses to "almost always zero" on a series with 7 ones in
-677 days. Full detail: `docs/forecast.md`.
+677 days. Full detail, backtest table and buyer action plan: `docs/forecast.md`.
 
 ## How auto-buy connects
 
