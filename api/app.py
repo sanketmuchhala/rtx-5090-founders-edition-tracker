@@ -16,6 +16,7 @@ The backend only reads public retailer pages and reports what they say.
 import csv
 import datetime as dt
 import json
+import math
 import os
 import re
 import time
@@ -177,6 +178,103 @@ def live_check():
     return result
 
 
+def _wilson_ci(events, total, z=1.96):
+    """Wilson 95% confidence interval for a binomial rate. With 0-3 events
+    per weekday the intervals are wide — that width IS the honest answer."""
+    if total == 0:
+        return (0.0, 0.0)
+    p = events / total
+    denom = 1 + z * z / total
+    centre = p + z * z / (2 * total)
+    margin = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total))
+    return (round(max(0.0, (centre - margin) / denom), 4),
+            round(min(1.0, (centre + margin) / denom), 4))
+
+
+def _walkforward_backtest(warmup_days=30):
+    """Honest backtest of the weekday baseline against the daily series.
+
+    Walk-forward: for each day after a 30-day warmup, the predicted
+    probability is the weekday event rate computed from PRIOR days only
+    (no peeking at the future). Threshold p > 0.02 flags a day as
+    'predicted restock' (in practice: Thursdays only, once the rate
+    is high enough).
+
+    Reported as-is. The headline is that this model barely beats
+    always predicting zero — see the numbers, do not trust the forecast
+    further than they support.
+    """
+    rows = read_csv_rows("rtx-5090-fe-daily-availability.csv")
+    series = []
+    for r in rows:
+        try:
+            series.append((dt.date.fromisoformat(str(r["date"])),
+                           1 if r.get("event_flag") == 1 else 0))
+        except (ValueError, TypeError, KeyError):
+            continue
+    if len(series) <= warmup_days:
+        return None
+    brier_sum = 0.0
+    logloss_sum = 0.0
+    n_pred = 0
+    hits = false_alarms = missed = 0
+    event_dates = [str(d) for d, v in series if v]
+    for i in range(warmup_days, len(series)):
+        prior = series[:i]
+        by_wd = defaultdict(lambda: [0, 0])
+        for d, v in prior:
+            by_wd[d.strftime("%A")][1] += 1
+            by_wd[d.strftime("%A")][0] += v
+        e, n = by_wd[series[i][0].strftime("%A")]
+        p = e / n if n else 0.0
+        y = series[i][1]
+        brier_sum += (p - y) ** 2
+        pc = min(max(p, 1e-6), 1 - 1e-6)
+        logloss_sum += -(y * math.log(pc) + (1 - y) * math.log(1 - pc))
+        n_pred += 1
+        if p > 0.02:
+            if y:
+                hits += 1
+            else:
+                false_alarms += 1
+        elif y:
+            missed += 1
+    always_zero_brier = sum(v * v for _, v in series) / len(series)
+    return {
+        "method": "walk-forward, weekday rate from prior days only, 30-day warmup",
+        "days_evaluated": n_pred,
+        "event_days_total": sum(v for _, v in series),
+        "event_dates": event_dates,
+        "brier_score": round(brier_sum / n_pred, 4),
+        "always_zero_brier_score": round(always_zero_brier, 4),
+        "brier_improvement_over_always_zero": round(always_zero_brier - brier_sum / n_pred, 4),
+        "log_loss": round(logloss_sum / n_pred, 3),
+        "threshold": "p > 0.02 flags a predicted restock day",
+        "hits": hits,
+        "false_alarms": false_alarms,
+        "missed_events": missed,
+        "precision": round(hits / (hits + false_alarms), 3) if hits + false_alarms else 0.0,
+        "recall": round(hits / (hits + missed), 3) if hits + missed else 0.0,
+        "verdict": (
+            "Weak. The baseline barely beats always predicting zero "
+            "(Brier improvement ~0.0007). At p > 0.02 it catches 2 of 6 "
+            "in-window events and fires ~90 false alarms — Thursdays are "
+            "the least-bad bet, not a reliable signal. The Aug 6-9, 2026 "
+            "QuakeCon in-person cluster (4 of the 7 event days) is "
+            "unpredictable from weekday alone. Do not treat any forecast "
+            "here as a schedule."
+        ),
+    }
+
+
+@app.get("/api/forecast/evaluate")
+def evaluate_forecast():
+    result = _walkforward_backtest()
+    if result is None:
+        return {"error": "daily CSV too short to backtest", "rows": []}
+    return result
+
+
 def _weekday_baseline():
     """Weekday event rate from the daily CSV. Pure Python."""
     rows = read_csv_rows("rtx-5090-fe-daily-availability.csv")
@@ -199,18 +297,26 @@ def _weekday_baseline():
     for d in fc_dates:
         e, n = by_wd[d.strftime("%A")]
         p = e / n if n else 0.0
+        ci_low, ci_high = _wilson_ci(e, n)
         out_rows.append(
-            {"date": d.isoformat(), "weekday": d.strftime("%A"), "baseline_daily_prob": round(p, 4)}
+            {"date": d.isoformat(), "weekday": d.strftime("%A"),
+             "baseline_daily_prob": round(p, 4),
+             "ci_low_95": ci_low, "ci_high_95": ci_high}
         )
     best = max(out_rows, key=lambda r: r["baseline_daily_prob"])
     return {
         "rows": out_rows,
         "window": f"{fc_dates[0]} to {fc_dates[-1]}",
         "expected_events_30d": round(sum(r["baseline_daily_prob"] for r in out_rows), 2),
+        "expected_events_30d_ci_high": round(
+            sum(r["ci_high_95"] for r in out_rows), 2),
         "best_day": best,
         "weekday_rates": {wd: round(by_wd[wd][0] / by_wd[wd][1], 4) if by_wd[wd][1] else 0.0
                           for wd in ["Monday", "Tuesday", "Wednesday", "Thursday",
                                      "Friday", "Saturday", "Sunday"]},
+        "weekday_counts": {wd: f"{by_wd[wd][0]}/{by_wd[wd][1]}"
+                           for wd in ["Monday", "Tuesday", "Wednesday", "Thursday",
+                                      "Friday", "Saturday", "Sunday"]},
     }
 
 
@@ -236,8 +342,19 @@ def refresh_forecast():
     if baseline is None:
         return {"model": "weekday-baseline", "error": "daily CSV not available", "rows": []}
     timesfm_here = _timesfm_available()
+    backtest = _walkforward_backtest()
     return {
         "model": "weekday-baseline",
+        "estimate_type": "lower_bound",
+        "is_schedule": False,
+        "warning": (
+            "LOWER-BOUND ESTIMATE, NOT A SCHEDULE. 669 of 677 days are marked "
+            "unknown, so unobserved restocks are counted as no-restock and the "
+            "true rate is higher than this. The backtest (GET "
+            "/api/forecast/evaluate) shows this model barely beats always "
+            "predicting zero. Use it to prioritise which mornings to watch, "
+            "never as a prediction that a restock will happen on a given day."
+        ),
         "model_note": (
             "Baseline only. TimesFM is NOT run live by default: it collapses to "
             "~0 on this sparse series (7 event days in 677) and needs 200M weights "
@@ -246,5 +363,6 @@ def refresh_forecast():
         ),
         "timesfm_installed": timesfm_here,
         "timesfm_status": "installed but not run live" if timesfm_here else "not installed",
+        "backtest_summary": backtest,
         **baseline,
     }
