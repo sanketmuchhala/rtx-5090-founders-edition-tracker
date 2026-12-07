@@ -10,14 +10,46 @@ static or scheduled, not a running server.
 | Piece | Where | What it does |
 |---|---|---|
 | FastAPI backend (`api/app.py`) | Railway, auto-deploys on push to `main` | Serves status / restocks / forecast / daily series; live `/api/check`; baseline forecast refresh |
-| Static site (`index.html`) | GitHub Pages | The public tracker page; reads `data/last-check.json` from the repo |
+| Static site (`index.html`) | GitHub Pages | The public tracker page; fetches this API first (`assets/app.js`), falls back to `data/last-check.json` in the repo |
 | Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Fetches both retailer pages, updates `data/last-check.json`, opens an issue on a detected restock |
 | TimesFM forecast (`data/timesfm-forecast.csv`) | One-off run on a dev machine | TimesFM 2.5 output, frozen in the repo. **Not** re-run live — see below |
 
+## Frontend wiring — how GitHub Pages connects to Railway
+
+GitHub Pages is static files only — it has no server, so the page calls
+the Railway API from the visitor's browser with `fetch()`. That is the
+whole connection; there is no server-side rendering and no build step.
+
+- `assets/app.js` sets `API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app"`
+  and `API_ENABLED = true`, then on every load / 60-second poll:
+  - `GET ${API_BASE}/api/status` first (8s timeout via `AbortController`),
+    falling back to `data/last-check.json`, then to the in-page
+    `FALLBACK_CHECK`, if the API fails, times out, or returns non-200.
+  - `GET ${API_BASE}/api/restocks`, `/api/forecast`, `/api/daily?limit=677`
+    first, falling back to the local CSV fetches. API rows are normalised
+    to strings (`apiRows`) because the API coerces numbers (`event_flag`
+    1, `bestbuy_in_stock` 0) while the renderers do strict string
+    comparisons (`r.event_flag === "1"`); without that the heatmap and
+    restock table would silently break.
+  - The `#api-source` element next to "Last Checked" shows
+    "Live via Railway API" when the API answers, or
+    "Local data (API unreachable)" when it falls back.
+- CORS on the API allows `https://sanketmuchhala.github.io` (plus
+  localhost), so the browser is permitted to call it cross-origin.
+- **Do NOT use the `.railway.internal` address in the browser.**
+  `rtx-5090-founders-edition-tracker-production.railway.internal` (and the
+  shorter `rtx-5090-founders-edition-tracke.railway.internal`) is only
+  reachable from other services inside the same Railway project. Pages
+  visitors are on the public internet and cannot resolve it — the fetch
+  would fail and the page would silently fall back to local data. Only
+  the public `*.up.railway.app` domain works from the browser.
+- If Railway is down, the page still works from the repo files; it just
+  shows "Local data (API unreachable)" instead of live data.
+
 ## Endpoints
 
-Base URL is the Railway public domain, e.g. `https://<your-service>.up.railway.app`.
-Paste the real domain into `README.md` and `index.html` once Railway assigns it.
+Base URL is the Railway public domain (verified live 2026-12-07):
+`https://rtx-5090-founders-edition-tracker-production.up.railway.app`
 
 | Endpoint | Method | What it returns |
 |---|---|---|
@@ -59,7 +91,9 @@ an environment variable with a secret in it.
 2. Railway detects `railway.json` + `requirements.txt` (Nixpacks) and runs:
    `uvicorn api.app:app --host 0.0.0.0 --port $PORT`
 3. Every push to `main` redeploys automatically.
-4. In Railway, generate a public domain for the service (Settings → Networking → Generate Domain). Copy that domain into `README.md` and `index.html` where it says `<railway-domain>`.
+4. Public domain (done 2026-12-07): `https://rtx-5090-founders-edition-tracker-production.up.railway.app`
+   (Railway → service → Settings → Networking → Generate Domain). That
+   domain is now wired into `README.md`, `index.html`, and `assets/app.js`.
 5. Check the deploy logs in Railway if a deploy fails; the healthcheck is `GET /` and must return 200.
 
 ## Test locally
