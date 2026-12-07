@@ -37,6 +37,10 @@ Gigabyte Gaming OC), about 3.3x MSRP.
 | `index.html` | GitHub Pages tracker site (this repo, served from `main`) |
 | `.github/workflows/check-stock.yml` | Scheduled stock check + restock detection |
 | `.github/workflows/pages.yml` | GitHub Pages deployment |
+| `api/app.py` | FastAPI backend (Railway): status / restocks / forecast / daily / live check |
+| `requirements.txt` | Backend deps: fastapi + uvicorn only |
+| `railway.json` | Railway deploy config (Nixpacks, uvicorn start command, healthcheck) |
+| `docs/backend.md` | Backend architecture, endpoints, deploy + local test instructions |
 
 ## Restock history — the honest version
 
@@ -84,6 +88,22 @@ CSV, it appends a row (confidence=`reported`, source=`github-action`) and
 opens a GitHub Issue titled `RESTOCK DETECTED: RTX 5090 FE at <retailer> $1,999`.
 If a check is blocked or inconclusive it records `unknown` — it never records
 a false restock and never opens an issue on a guess.
+
+## Backend (Railway)
+
+A live FastAPI backend serves this data — see `docs/backend.md` for the
+full API reference.
+
+- **Live API base URL:** `https://<railway-domain>` — paste the Railway
+  public domain here once Railway assigns it; no domain has been invented.
+- Endpoints: `GET /` (health), `GET /api/status`, `GET /api/restocks`,
+  `GET /api/forecast`, `GET /api/daily?limit=30`,
+  `GET /api/check` (live on-demand retailer check, cached 60s),
+  `POST /api/forecast/refresh` (weekday-baseline recompute only).
+- Deploy: push to `main` auto-deploys on Railway via `railway.json`
+  (`uvicorn api.app:app --host 0.0.0.0 --port $PORT`).
+- The backend does not run TimesFM live and does not buy anything — the
+  forecast CSV is a one-off TimesFM 2.5 run, and buying is separate.
 
 ## Disclaimer
 
