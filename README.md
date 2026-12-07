@@ -99,7 +99,10 @@ full API reference.
 - Endpoints: `GET /` (health), `GET /api/status`, `GET /api/restocks`,
   `GET /api/forecast`, `GET /api/daily?limit=30`,
   `GET /api/check` (live on-demand retailer check, cached 60s),
-  `POST /api/forecast/refresh` (weekday-baseline recompute only).
+  `POST /api/forecast/refresh` (weekday-baseline recompute only, with
+  confidence intervals, labelled a lower bound, not a schedule),
+  `GET /api/forecast/evaluate` (walk-forward backtest — the baseline
+  barely beats always predicting zero, see `docs/backend.md`).
 - Deploy: push to `main` auto-deploys on Railway via `railway.json`
   (`uvicorn api.app:app --host 0.0.0.0 --port $PORT`).
 - The backend does not run TimesFM live and does not buy anything — the
