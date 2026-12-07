@@ -11,6 +11,48 @@
     source: "github-action",
   };
 
+  // Live Railway backend (public domain — NOT the .railway.internal
+  // address, which is only reachable inside Railway's private network
+  // and cannot be reached by GitHub Pages visitors).
+  const API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
+  const API_ENABLED = true;
+
+  // Fetch JSON with a timeout so a dead/slow API falls back quickly.
+  async function fetchJSON(url, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // Normalise an API list response to the shape parseCSV produces:
+  // an array of objects whose values are all strings. The API coerces
+  // numbers (event_flag 1, bestbuy_in_stock 0) and nulls, but the
+  // renderers below do strict string comparisons (r.event_flag === "1"),
+  // so without this the heatmap/restock rendering would silently break.
+  function apiRows(payload) {
+    const rows = Array.isArray(payload) ? payload : payload?.rows || payload?.items || [];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => {
+      const obj = {};
+      for (const [k, v] of Object.entries(row)) obj[k] = v == null ? "" : String(v);
+      return obj;
+    });
+  }
+
+  // Show where the live status came from. Only touches #api-source;
+  // #check-source is set by renderCheckStatus to data.source.
+  function setApiSource(viaApi) {
+    state.apiUsed = viaApi;
+    const el = document.getElementById("api-source");
+    if (el) el.textContent = viaApi ? "Live via Railway API" : "Local data (API unreachable)";
+  }
+
   const FALLBACK_RESTOCKS = [
     {
       event_id: "E05-BB",
@@ -111,6 +153,7 @@
     soundEnabled: false,
     notifyEnabled: false,
     lastAlertedKey: "",
+    apiUsed: false,
     pollIntervalSec: 60,
     pollRemainingSec: 60,
   };
@@ -600,20 +643,81 @@
   }
 
   async function loadLastCheck(manual = false) {
+    // Try the live Railway API first; fall back to the repo JSON file.
+    if (API_ENABLED) {
+      try {
+        const data = await fetchJSON(`${API_BASE}/api/status`);
+        if (data && data.best_buy && data.nvidia) {
+          renderCheckStatus(data);
+          renderRestocks();
+          setApiSource(true);
+          if (manual) showToast("Synced latest status from Railway API");
+          return;
+        }
+        throw new Error("API status missing retailer fields");
+      } catch {
+        // Fall through to the local file below.
+      }
+    }
     try {
       const resp = await fetch(`data/last-check.json?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       renderCheckStatus(data);
       renderRestocks();
+      if (!state.apiUsed) setApiSource(false);
       if (manual) showToast("Synced latest status from data/last-check.json");
     } catch {
       if (!state.lastCheck) renderCheckStatus(FALLBACK_CHECK);
+      if (!state.apiUsed) setApiSource(false);
       if (manual) showToast("Using cached status (could not fetch JSON)");
     }
   }
 
   async function loadDatasets() {
+    // Try the live Railway API first; fall back to the repo CSVs.
+    // API rows are normalised to strings (see apiRows) so the existing
+    // renderers, which expect CSV-parsed string values, work unchanged.
+    if (API_ENABLED) {
+      try {
+        const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
+          fetchJSON(`${API_BASE}/api/restocks`),
+          fetchJSON(`${API_BASE}/api/forecast`),
+          fetchJSON(`${API_BASE}/api/daily?limit=677`),
+        ]);
+        let usedApi = false;
+        if (restocksRes.status === "fulfilled") {
+          const rows = apiRows(restocksRes.value);
+          if (rows.length) {
+            state.restocks = rows;
+            usedApi = true;
+          }
+        }
+        renderRestocks();
+        if (forecastRes.status === "fulfilled") {
+          const rows = apiRows(forecastRes.value);
+          if (rows.length) {
+            state.forecast = rows;
+            renderForecastChart(rows);
+            usedApi = true;
+          }
+        }
+        if (dailyRes.status === "fulfilled") {
+          const rows = apiRows(dailyRes.value);
+          if (rows.length) {
+            state.daily = rows;
+            renderHeatmap(rows);
+            usedApi = true;
+          }
+        }
+        if (usedApi) {
+          setApiSource(true);
+          return;
+        }
+      } catch {
+        // Fall through to the local CSVs below.
+      }
+    }
     try {
       const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
         fetch(`data/rtx-5090-fe-restocks.csv?t=${Date.now()}`, { cache: "no-store" }),
