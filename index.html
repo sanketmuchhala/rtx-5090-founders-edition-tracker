@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTX 5090 Founders Edition Tracker — $1,999 MSRP</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:0 auto;padding:24px;color:#111}
+  .card{border:1px solid #ccc;border-radius:12px;padding:16px;margin:12px 0}
+  .soldout{color:#b00020;font-weight:700}.instock{color:#067d12;font-weight:700}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px;text-align:left}
+  a{color:#0b5fff} small{color:#555}
+</style>
+</head>
+<body>
+<h1>RTX 5090 Founders Edition Tracker</h1>
+<p>NVIDIA GeForce RTX 5090 Founders Edition 32 GB at MSRP <strong>$1,999</strong>.
+Best Buy + NVIDIA Marketplace only. No partner cards, no scalpers, no used cards.</p>
+
+<h2>Current status</h2>
+<div class="card">
+  <h3>Best Buy — $1,999.99 <span class="soldout" id="bb-status">Sold out</span></h3>
+  <p>SKU 6614151, sold by Best Buy. <a href="https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151">Best Buy product page</a></p>
+</div>
+<div class="card">
+  <h3>NVIDIA Marketplace — $1,999.00 <span class="soldout" id="nv-status">Sold out</span></h3>
+  <p>Fulfilled by NVIDIA. <a href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/">NVIDIA Marketplace page</a></p>
+</div>
+<p><small>Last checked: <span id="last-checked">2026-12-07 11:28 MST</span> (updated every 15 min by GitHub Actions — see <code>data/last-check.json</code>).</small></p>
+
+<h2>Next predicted window</h2>
+<p><strong>Thu Dec 10, 2026, 08:30–09:15 PT</strong> — baseline probability ~3.1% that day, <strong>low confidence</strong>.
+TimesFM 2.5 forecasts essentially zero every day. Only 4 confirmed FE-at-MSRP dates in 677 days, so treat any forecast as a lower bound, not a schedule. See <a href="docs/forecast.md">forecast notes</a>.</p>
+
+<h2>Restock timeline (verified only)</h2>
+<table>
+<tr><th>Date</th><th>Retailer</th><th>Price</th><th>Evidence</th></tr>
+<tr><td>Thu 2025-01-30</td><td>Best Buy + NVIDIA</td><td>$1,999.99 / $1,999</td><td>Launch; sold out in minutes</td></tr>
+<tr><td>Thu 2025-02-20</td><td>NVIDIA</td><td>$1,999</td><td>Verified Priority Access enrollment opened (not a public restock)</td></tr>
+<tr><td>Thu 2025-04-17</td><td>Best Buy</td><td>$1,999.99</td><td>HardForum + Best Buy Q&amp;A; no HotStock alert fired</td></tr>
+<tr><td>Thu–Sun 2026-08-06–09</td><td>NVIDIA (QuakeCon, in person)</td><td>$1,999</td><td>Verified Priority Access IRL, Grapevine TX</td></tr>
+<tr><td>Wed 2026-09-16</td><td>Best Buy</td><td>$1,999.99</td><td>Monity caught Sold Out → Add to Cart</td></tr>
+</table>
+<p><small>Full dataset: <a href="data/rtx-5090-fe-restocks.csv">restocks CSV</a> ·
+<a href="data/rtx-5090-fe-daily-availability.csv">daily series (677 days)</a> ·
+<a href="docs/dataset.md">dataset notes</a></small></p>
+
+<h2>Forecast chart</h2>
+<p><img src="assets/forecast-chart.svg" alt="Restock timeline and 30-day forecast" style="max-width:100%"></p>
+
+<h2>Auto-buy</h2>
+<p>This repo is the tracker / event log only. Buying is done separately by the
+owner's personal agent with a preapproved Stripe Link wallet payment (max
+$2,250, one card only, first in-stock wins). No card numbers, CVVs, wallet
+tokens or secrets are ever stored here. The GitHub Action never buys.
+See <a href="docs/auto-buy.md">docs/auto-buy.md</a>.</p>
+
+<p><small>No affiliation with NVIDIA or Best Buy. Verify price and availability
+on the retailer page before paying.</small></p>
+
+<script>
+fetch("data/last-check.json").then(r=>r.json()).then(d=>{
+  document.getElementById("last-checked").textContent = d.last_checked || "unknown";
+  const set=(id,v)=>{const el=document.getElementById(id); if(!el) return;
+    el.textContent = v==="in_stock" ? "IN STOCK" : v==="unknown" ? "Unknown" : "Sold out";
+    el.className = v==="in_stock" ? "instock" : v==="unknown" ? "" : "soldout";};
+  set("bb-status", d.best_buy); set("nv-status", d.nvidia);
+}).catch(()=>{});
+</script>
+</body>
+</html>
