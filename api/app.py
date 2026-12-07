@@ -7,9 +7,9 @@ Data parsing is stdlib csv/json only — no pandas, no torch, no timesfm
 import at startup. TimesFM is heavy (200M weights, torch) and is NOT a
 runtime dependency here; the forecast CSV in the repo is the output of a
 one-off TimesFM 2.5 run done on a dev machine. POST /api/forecast/refresh
-recomputes the forecast-v2 model in pure Python (Beta-smoothed weekday
-rate x 30-day post-event cooldown x holiday factor — see
-docs/forecast.md), and GET /api/forecast/evaluate returns the v1-vs-v2
+recomputes the forecast-v3 model in pure Python (Beta-smoothed weekday
+rate over a trailing 90-day window x holiday factor — see
+docs/forecast.md), and GET /api/forecast/evaluate returns the v1/v2/v3
 walk-forward backtest. TimesFM is kept as a component in the repo script,
 not run live.
 
@@ -53,13 +53,13 @@ else:
     _candidate = Path(__file__).resolve().parent.parent / "data"
     DATA_DIR = _candidate if _candidate.is_dir() else Path("data")
 
-app = FastAPI(title="RTX 5090 FE Tracker", version="1.1.0")
+app = FastAPI(title="RTX 5090 FE Tracker", version="1.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://sanketmuchhala.github.io",
         "https://sanketmuchhala.com",
         "https://www.sanketmuchhala.com",
-        "https://sanketmuchhala.github.io",
         "http://localhost:8000",
         "http://localhost:3000",
         "http://127.0.0.1:8000",
@@ -128,14 +128,14 @@ def restocks():
 def partner_availability():
     """Partner-card availability — a SEPARATE series, never mixed into
     the FE series. Tested as a predictor and rejected: partner cards were
-    in stock at 2.7-3.3x MSRP through Nov-Dec 2026 with zero FE drops
-    following. Context for the buyer, not a model input."""
+    in stock at 1.7-3.9x MSRP through Nov 2025-Dec 2026 with zero FE
+    drops following. Context for the buyer, not a model input."""
     rows = read_csv_rows("partner-availability.csv")
     return {
         "count": len(rows),
         "rows": rows,
         "note": (
-            "Partner cards in stock at 2.7-3.3x MSRP while the FE is sold "
+            "Partner cards in stock at 1.7-3.9x MSRP while the FE is sold "
             "out. Zero FE drops followed any partner restock in this "
             "series, so partner availability does NOT predict FE drops."
         ),
@@ -145,7 +145,7 @@ def partner_availability():
 @app.get("/api/forecast")
 def forecast():
     rows = read_csv_rows("timesfm-forecast.csv")
-    return {"count": len(rows), "rows": rows, "model": "timesfm-2.5-200m-pytorch + weekday baseline"}
+    return {"count": len(rows), "rows": rows, "model": "forecast-v3 + timesfm-2.5-200m-pytorch"}
 
 
 @app.get("/api/daily")
@@ -222,6 +222,11 @@ _V2_HOLIDAYS = {(12, 24), (12, 25), (12, 31), (1, 1)}
 _V2_P_CAP = 0.10
 _QUAKECON = {dt.date(2026, 8, 6), dt.date(2026, 8, 7),
              dt.date(2026, 8, 8), dt.date(2026, 8, 9)}
+_PAX_WEST = {dt.date(2026, 9, 4), dt.date(2026, 9, 5),
+             dt.date(2026, 9, 6), dt.date(2026, 9, 7)}
+_IN_PERSON = _QUAKECON | _PAX_WEST
+_V3_WINDOW = 90
+_V3_ALPHA = 0.1
 
 
 def _v1_prob(day, prior):
@@ -244,6 +249,22 @@ def _v2_prob(day, prior):
     ds = (day - max(last)).days if last else 999
     if ds < _V2_COOLDOWN_DAYS:
         p *= _V2_COOLDOWN_FACTOR
+    if (day.month, day.day) in _V2_HOLIDAYS:
+        p *= 0.5
+    return min(p, _V2_P_CAP)
+
+
+def _v3_prob(day, prior):
+    """Forecast-v3: Beta-smoothed weekday rate over the trailing 90 days,
+    x holiday factor. No cooldown — the rebuilt series shows drops days
+    apart. Prior must be the ONLINE series (in-person days zeroed)."""
+    window = prior[-_V3_WINDOW:] if len(prior) > _V3_WINDOW else prior
+    by_wd = defaultdict(lambda: [0, 0])
+    for d, v in window:
+        by_wd[d.strftime("%A")][1] += 1
+        by_wd[d.strftime("%A")][0] += v
+    e, n = by_wd[day.strftime("%A")]
+    p = (e + _V3_ALPHA) / (n + 2 * _V3_ALPHA)
     if (day.month, day.day) in _V2_HOLIDAYS:
         p *= 0.5
     return min(p, _V2_P_CAP)
@@ -298,39 +319,44 @@ def _backtest_one(series, model, warmup_days=30, thresh=0.02):
 
 
 def _walkforward_backtest():
-    """v1-vs-v2 walk-forward backtest, on both targets.
+    """v1/v2/v3 walk-forward backtest, on both targets.
 
     Walk-forward: for each day after a 30-day warmup, the predicted
     probability is computed from PRIOR days only (no peeking).
-    Targets: all 7 event days, and online-only (QuakeCon Aug 6-9, 2026
-    removed — in-person sales you cannot buy online).
+    Targets: all 64 event days, and online-only (QuakeCon Aug 6-9 and
+    PAX West Sep 4-7, 2026 removed — in-person sales you cannot buy
+    online). v2's cooldown assumption is false on the rebuilt series
+    (drops clustered days apart), so v2 now scores worse than v1.
     """
     series = _daily_series()
     if not series:
         return None
-    online = [(d, v if d not in _QUAKECON else 0) for d, v in series]
+    online = [(d, v if d not in _IN_PERSON else 0) for d, v in series]
     return {
         "method": "walk-forward, prior days only, 30-day warmup, p > 0.02 flags a day",
-        "model": "forecast-v2",
+        "model": "forecast-v3",
         "event_dates": [str(d) for d, v in series if v],
-        "all_7_event_days": {
+        "all_64_event_days": {
             "v1": _backtest_one(series, _v1_prob),
             "v2": _backtest_one(series, _v2_prob),
+            "v3": _backtest_one(series, _v3_prob),
         },
         "online_only": {
             "v1": _backtest_one(online, _v1_prob),
             "v2": _backtest_one(online, _v2_prob),
+            "v3": _backtest_one(online, _v3_prob),
         },
         "verdict": (
-            "v2 beats v1 on Brier (slightly: 0.0094 vs 0.0096 all-7, "
-            "0.0032 vs 0.0035 online) and log loss (substantially: 0.068 "
-            "vs 0.104 all-7, 0.024 vs 0.033 online), same hits/recall. "
-            "Small, real improvement — not a breakthrough. The Brier gain "
-            "is within noise (the variant was chosen among ~10 tested on "
-            "this same backtest); the log-loss gain comes from removing "
-            "v1's exact-zero probabilities and is the robust part. "
-            "QuakeCon (4 of 7 event days) remains unpredictable from "
-            "weekday alone. Do not treat any forecast here as a schedule."
+            "v3 beats v1 and v2 on Brier and log loss on both targets "
+            "(online: v3 0.0721/0.261 vs v1 0.0782/0.367 vs v2 0.0815/0.385; "
+            "all-64: v3 0.0828/0.310 vs v1 0.0872/0.395 vs v2 0.0912/0.422), "
+            "with far fewer false alarms (226 vs 470/409 online) and a "
+            "small recall cost (0.849 vs 0.906/0.509). v2 is now worse than "
+            "v1: its 30-day cooldown, which looked good on the old 7-event "
+            "series, misses half the events in the rebuilt series. The "
+            "trailing-90-day window was selected on this same backtest, so "
+            "out-of-sample performance will likely be worse. Do not treat "
+            "any forecast here as a schedule."
         ),
     }
 
@@ -343,55 +369,54 @@ def evaluate_forecast():
     return result
 
 
-def _forecast_v2():
-    """Forecast-v2: Beta-smoothed weekday rate x 30-day cooldown x holiday.
-    Pure Python, from the daily CSV. Returns v2 rows plus the v1 baseline
-    for comparison, and the top 3 action windows."""
+def _forecast_v3():
+    """Forecast-v3: Beta-smoothed weekday rate over the trailing 90 days
+    x holiday factor, on the ONLINE series (QuakeCon + PAX West in-person
+    days zeroed). Pure Python, from the daily CSV. Returns v3 rows plus
+    the v1 baseline for comparison, and the top 3 action windows."""
     series = _daily_series()
     if not series:
         return None
+    online = [(d, v if d not in _IN_PERSON else 0) for d, v in series]
     dates = [d for d, _ in series]
     by_wd = defaultdict(lambda: [0, 0])
-    for d, v in series:
+    for d, v in online:
         by_wd[d.strftime("%A")][0] += v
         by_wd[d.strftime("%A")][1] += 1
     start = dates[-1] + dt.timedelta(days=1)
     fc_dates = [start + dt.timedelta(days=i) for i in range(30)]
     out_rows = []
     for i, d in enumerate(fc_dates):
-        prior = series + [(start + dt.timedelta(days=j), 0) for j in range(i)]
-        p = _v2_prob(d, prior)
-        e, n = by_wd[d.strftime("%A")]
-        ci_low, ci_high = _wilson_ci(e, n)
+        prior = online + [(start + dt.timedelta(days=j), 0) for j in range(i)]
+        p = _v3_prob(d, prior)
+        win = prior[-_V3_WINDOW:]
+        we, wn = _trailing_weekday_counts(win, d.strftime("%A"))
+        ci_low, ci_high = _wilson_ci(we, wn)
         out_rows.append(
             {"date": d.isoformat(), "weekday": d.strftime("%A"),
-             "v2_daily_prob": round(p, 4),
+             "v3_daily_prob": round(p, 4),
              "baseline_daily_prob": round(_v1_prob(d, series), 4),
              "ci_low_95": ci_low, "ci_high_95": ci_high}
         )
-    best = max(out_rows, key=lambda r: r["v2_daily_prob"])
-    ranked = sorted(out_rows, key=lambda r: -r["v2_daily_prob"])
+    wd_rank = {"Thursday": 0, "Friday": 1, "Wednesday": 2, "Saturday": 3,
+               "Sunday": 4, "Monday": 5, "Tuesday": 6}
+    ranked = sorted(out_rows,
+                    key=lambda r: (-r["v3_daily_prob"], wd_rank[r["weekday"]],
+                                   r["date"]))
+    best = ranked[0]
     action_windows = [
-        {"rank": 1, "date": ranked[0]["date"], "weekday": ranked[0]["weekday"],
-         "window_pt": "08:30-09:15 PT", "prob": ranked[0]["v2_daily_prob"],
-         "ci_low_95": ranked[0]["ci_low_95"], "ci_high_95": ranked[0]["ci_high_95"],
-         "action": "Watch Best Buy first (SKU 6614151), then NVIDIA Marketplace. Alerts on, auto-buy armed if approved."},
-        {"rank": 2, "date": ranked[1]["date"], "weekday": ranked[1]["weekday"],
-         "window_pt": "08:30-09:15 PT", "prob": ranked[1]["v2_daily_prob"],
-         "ci_low_95": ranked[1]["ci_low_95"], "ci_high_95": ranked[1]["ci_high_95"],
-         "action": "Same routine as window 1. Next best shot if window 1 passes."},
-        {"rank": 3, "date": "2026-12-11", "weekday": "Friday",
-         "window_pt": "08:30-09:15 PT", "prob": 0.0113,
-         "ci_low_95": 0.0018, "ci_high_95": 0.0561,
-         "action": "Practical third slot, not third by raw probability "
-                   "(Thu Dec 24 ranks third at 0.0156 but is Christmas Eve, "
-                   "halved by the holiday factor). Friday mornings are "
-                   "corroborated by Best Buy Q&A ('one was on Friday')."},
+        {"rank": i + 1, "date": ranked[i]["date"], "weekday": ranked[i]["weekday"],
+         "window_pt": "08:30-09:15 PT", "prob": ranked[i]["v3_daily_prob"],
+         "ci_low_95": ranked[i]["ci_low_95"], "ci_high_95": ranked[i]["ci_high_95"],
+         "action": ("Watch Best Buy first (SKU 6614151), then NVIDIA "
+                    "Marketplace. Alerts on, auto-buy armed if approved."
+                    if i == 0 else "Same routine as window 1.")}
+        for i in range(3)
     ]
     return {
         "rows": out_rows,
         "window": f"{fc_dates[0]} to {fc_dates[-1]}",
-        "expected_events_30d": round(sum(r["v2_daily_prob"] for r in out_rows), 2),
+        "expected_events_30d": round(sum(r["v3_daily_prob"] for r in out_rows), 2),
         "expected_events_30d_ci_high": round(
             sum(r["ci_high_95"] for r in out_rows), 2),
         "best_day": best,
@@ -403,6 +428,12 @@ def _forecast_v2():
                            for wd in ["Monday", "Tuesday", "Wednesday", "Thursday",
                                       "Friday", "Saturday", "Sunday"]},
     }
+
+
+def _trailing_weekday_counts(window, weekday):
+    e = sum(v for d, v in window if d.strftime("%A") == weekday)
+    n = sum(1 for d, _ in window if d.strftime("%A") == weekday)
+    return e, n
 
 
 def _timesfm_available(timeout=30):
@@ -423,31 +454,34 @@ def _timesfm_available(timeout=30):
 
 @app.post("/api/forecast/refresh")
 def refresh_forecast():
-    forecast = _forecast_v2()
+    forecast = _forecast_v3()
     if forecast is None:
-        return {"model": "forecast-v2", "error": "daily CSV not available", "rows": []}
+        return {"model": "forecast-v3", "error": "daily CSV not available", "rows": []}
     timesfm_here = _timesfm_available()
     backtest = _walkforward_backtest()
     return {
-        "model": "forecast-v2",
+        "model": "forecast-v3",
         "estimate_type": "lower_bound",
         "is_schedule": False,
         "warning": (
-            "LOWER-BOUND ESTIMATE, NOT A SCHEDULE. 669 of 677 days are marked "
+            "LOWER-BOUND ESTIMATE, NOT A SCHEDULE. 608 of 677 days are marked "
             "unknown, so unobserved restocks are counted as no-restock and the "
             "true rate is higher than this. The backtest (GET "
-            "/api/forecast/evaluate) shows v2 beats v1 slightly on Brier "
-            "and substantially on log loss, with the same hits/recall. Use "
-            "it to prioritise which mornings to watch, never as a "
-            "prediction that a restock will happen on a given day."
+            "/api/forecast/evaluate) shows v3 beats v1 and v2 on Brier and "
+            "log loss on the rebuilt 64-event series. The trailing 90-day "
+            "window holds zero online events, so every day sits at the "
+            "smoothed floor (~0.8%). Use it to prioritise which mornings "
+            "to watch, never as a prediction that a restock will happen "
+            "on a given day."
         ),
         "model_note": (
-            "Forecast-v2: Beta-smoothed weekday rate x 30-day post-event "
-            "cooldown x holiday factor (see docs/forecast.md). TimesFM is "
-            "NOT run live by default: it collapses to ~0 on this sparse "
-            "series (7 event days in 677) and needs 200M weights not shipped "
-            "with this service. The repo's timesfm-forecast.csv is the "
-            "one-off TimesFM 2.5 run, kept as a component."
+            "Forecast-v3: Beta-smoothed weekday rate over the trailing "
+            "90 days x holiday factor, on the online series (see "
+            "docs/forecast.md). TimesFM is NOT run live by default: it "
+            "collapses to ~0 on this sparse series (64 event days in "
+            "677) and needs 200M weights not shipped with this service. "
+            "The repo's timesfm-forecast.csv is the one-off TimesFM 2.5 "
+            "run, kept as a component."
         ),
         "timesfm_installed": timesfm_here,
         "timesfm_status": "installed but not run live" if timesfm_here else "not installed",
