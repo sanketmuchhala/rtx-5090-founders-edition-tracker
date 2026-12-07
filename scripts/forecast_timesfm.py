@@ -275,8 +275,12 @@ try:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import matplotlib.dates as mdates
+    # Lean chart: plot only the 7 event days as markers (a 677-bar chart
+    # makes a >190 KB SVG, which exceeds the 128 KB single-argument limit
+    # of the GitHub connector's create_or_update_file call).
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), sharex=False)
-    ax1.bar(dates, y, width=4, color="#1f77b4")
+    ev_dates = [d for d, v in zip(dates, y) if v == 1]
+    ax1.stem(ev_dates, [1] * len(ev_dates), linefmt="#1f77b4", markerfmt="o", basefmt=" ")
     ax1.set_title("RTX 5090 FE — verified in-stock days (either retailer), 2025-01-30 .. 2026-12-07")
     ax1.set_ylabel("in stock (1=yes)")
     ax1.set_ylim(-0.1, 1.3)
