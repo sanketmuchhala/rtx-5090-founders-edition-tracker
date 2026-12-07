@@ -48,6 +48,18 @@ TimesFM 2.5 forecasts essentially zero every day. Only 4 confirmed FE-at-MSRP da
 <h2>Forecast chart</h2>
 <p><img src="assets/forecast-chart.svg" alt="Restock timeline and 30-day forecast" style="max-width:100%"></p>
 
+<h2>Live API</h2>
+<div class="card">
+  <p>This page is a static GitHub Pages site — the data above comes from the
+  repo files. A live FastAPI backend runs on Railway and serves the same data
+  as JSON, plus an on-demand live stock check:
+  <code>GET /api/status</code>, <code>/api/restocks</code>,
+  <code>/api/forecast</code>, <code>/api/daily</code>, <code>/api/check</code>.
+  API base URL: <code>https://&lt;railway-domain&gt;</code> — replace with the
+  Railway public domain once assigned. Full reference:
+  <a href="docs/backend.md">docs/backend.md</a>.</p>
+</div>
+
 <h2>Auto-buy</h2>
 <p>This repo is the tracker / event log only. Buying is done separately by the
 owner's personal agent with a preapproved Stripe Link wallet payment (max
