@@ -13,22 +13,26 @@
     source: "github-action",
   };
 
+  // Fallback restock list, used only when neither the Railway API nor the
+  // repo CSVs load. Kept in sync with data/rtx-5090-fe-restocks.csv
+  // (Dec 7, 2026 validation: 14 rows; the Sep 16, 2026 Monity claim was
+  // downgraded to excluded — it is NOT in this list).
   const FALLBACK_RESTOCKS = [
     {
-      event_id: "E05-BB",
-      date: "2026-09-16",
-      end_date: "",
-      weekday: "Wednesday",
-      retailer: "Best Buy",
-      price_usd: "1999.99",
-      availability_duration: "brief (Sold Out -> Add to Cart, then sold out again)",
-      source_url: "https://monity.ai/guides/rtx-5090-restock-alerts/",
-      confidence: "reported",
-      event_type: "restock",
-      notes: "Monity page monitor caught Best Buy RTX 5090 page change from Sold Out to Add to Cart on Sep 16, 2026.",
+      event_id: "E12-NV",
+      date: "2026-09-04",
+      end_date: "2026-09-07",
+      weekday: "Friday",
+      retailer: "NVIDIA (PAX West 2026, in-person)",
+      price_usd: "1999.0",
+      availability_duration: "Sep 4-7, codes sold out by Sep 6",
+      source_url: "https://www.tomshardware.com/pc-components/gpus/nvidia-sells-rtx-5090-5080-and-5070-at-msrp-at-pax-west",
+      confidence: "confirmed",
+      event_type: "event_sale",
+      notes: "Verified Priority Access IRL at PAX West 2026, Seattle. Purchase codes redeemable on the NVIDIA store; 5090 codes sold out by Sep 6. In-person only.",
     },
     {
-      event_id: "E04-NV",
+      event_id: "E11-NV",
       date: "2026-08-06",
       end_date: "2026-08-09",
       weekday: "Thursday",
@@ -41,7 +45,59 @@
       notes: "Verified Priority Access IRL at QuakeCon 2026, Gaylord Texan, Grapevine TX. In-person over-the-counter MSRP sale.",
     },
     {
-      event_id: "E03-BB",
+      event_id: "E09-BB",
+      date: "2025-08-29",
+      end_date: "",
+      weekday: "Friday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "minutes",
+      source_url: "https://www.nowinstock.net/full_historydetails/1694/80141/",
+      confidence: "reported",
+      event_type: "restock",
+      notes: "NowInStock tracker flips only; no independent buyer post found.",
+    },
+    {
+      event_id: "E08-BB",
+      date: "2025-08-28",
+      end_date: "",
+      weekday: "Thursday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "minutes",
+      source_url: "https://www.nowinstock.net/full_historydetails/1694/80141/",
+      confidence: "confirmed",
+      event_type: "restock",
+      notes: "Corroborated by TrackaLacker Instagram the same day: FE in stock at MSRP.",
+    },
+    {
+      event_id: "E07-BB",
+      date: "2025-05-29",
+      end_date: "",
+      weekday: "Thursday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "minutes (8 flips)",
+      source_url: "https://www.nowinstock.net/full_historydetails/1694/80141/",
+      confidence: "reported",
+      event_type: "restock",
+      notes: "NowInStock tracker flips only; no independent buyer post found.",
+    },
+    {
+      event_id: "E06-BB",
+      date: "2025-05-09",
+      end_date: "",
+      weekday: "Friday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "~60-100 sec",
+      source_url: "https://www.facebook.com/groups/pcbuilderandsetups/permalink/1320356013097769/",
+      confidence: "confirmed",
+      event_type: "restock",
+      notes: "Friday drop. NowInStock flips 12:01/12:19 EST; Facebook post, 21 comments, sellouts in ~60-100 sec.",
+    },
+    {
+      event_id: "E05-BB",
       date: "2025-04-17",
       end_date: "",
       weekday: "Thursday",
@@ -54,17 +110,56 @@
       notes: "Best Buy morning FE drop corroborated by HardForum and Best Buy Q&A; no HotStock alert fired.",
     },
     {
-      event_id: "E02-NV",
+      event_id: "E04-NV",
+      date: "2025-02-26",
+      end_date: "2025-02-27",
+      weekday: "Wednesday",
+      retailer: "NVIDIA Marketplace",
+      price_usd: "1999.0",
+      availability_duration: "invite wave Feb 26-27",
+      source_url: "https://www.pcguide.com/news/rtx-5090-and-rtx-5080-available-at-msrp-again-as-nvidia-rolls-out-first-wave-of-priority-access-invites/",
+      confidence: "confirmed",
+      event_type: "vpa_wave",
+      notes: "First VPA invite wave: 18 Reddit users confirmed 'You've Been Selected' emails with a Marketplace order link for 5090 FE $1,999.",
+    },
+    {
+      event_id: "E03-BB",
+      date: "2025-02-20",
+      end_date: "",
+      weekday: "Thursday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "minutes (3 flips)",
+      source_url: "https://www.nowinstock.net/full_historydetails/1694/80141/",
+      confidence: "reported",
+      event_type: "restock",
+      notes: "NowInStock tracker flips only, 11:31-12:04 EST. Same day VPA enrollment opened (separate event).",
+    },
+    {
+      event_id: "E03-NV",
       date: "2025-02-20",
       end_date: "",
       weekday: "Thursday",
       retailer: "NVIDIA Marketplace",
       price_usd: "1999.0",
       availability_duration: "enrollment window",
-      source_url: "http://blog.rottenwifi.com/nvidias-rtx-50-series-verified-priority-access-is-real-but-u-s-availability-needs-a-date-check/",
+      source_url: "https://www.techspot.com/news/106847-nvidia-launches-verified-priority-access-scarce-rtx-5090.html",
       confidence: "confirmed",
       event_type: "vpa_enrollment",
       notes: "Verified Priority Access US enrollment opened (invite-only; not a public restock).",
+    },
+    {
+      event_id: "E02-BB",
+      date: "2025-02-12",
+      end_date: "",
+      weekday: "Wednesday",
+      retailer: "Best Buy",
+      price_usd: "1999.99",
+      availability_duration: "minutes (5 flips)",
+      source_url: "https://www.nowinstock.net/full_historydetails/1694/80141/",
+      confidence: "confirmed",
+      event_type: "restock",
+      notes: "Buyer corroboration: TrackaLacker Trustpilot reviews and a Best Buy review ('2nd chance since launch').",
     },
     {
       event_id: "E01-NV",
@@ -376,25 +471,34 @@
       return {
         date: iso,
         weekday: weekdayNames[d.getUTCDay()],
-        bestbuy_in_stock: iso === "2026-09-16" ? "1" : iso === "2026-12-07" ? "0" : "unknown",
+        // No in-stock days in the last 90d (last online sighting Feb 2, 2026).
+        // The old Sep 16, 2026 marker was removed: that Monity claim was
+        // downgraded to excluded on Dec 7 validation.
+        bestbuy_in_stock: iso === "2026-12-07" ? "0" : "unknown",
         nvidia_in_stock: iso === "2026-12-07" ? "0" : "unknown",
-        event_flag: iso === "2026-09-16" ? "1" : "0",
+        event_flag: "0",
       };
     });
   }
 
   function buildFallbackForecast() {
     const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const probByDay = { 0: 0.0113, 1: 0.001, 2: 0.001, 3: 0.0114, 4: 0.0319, 5: 0.0113, 6: 0.0113 };
+    // Forecast-v3 fallback: trailing-90-day window holds zero online
+    // events, so every day is the smoothed floor (0.0082), holidays halved.
+    const baselineByDay = { 0: 0.0309, 1: 0.0722, 2: 0.0625, 3: 0.1146, 4: 0.1443, 5: 0.1237, 6: 0.0515 }; // v1 online weekday rates
+    const holidays = new Set(["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
     const start = new Date("2026-12-08T12:00:00Z");
     return Array.from({ length: 30 }, (_, i) => {
       const d = new Date(start.getTime() + i * 86_400_000);
       const dow = d.getUTCDay();
+      const date = d.toISOString().slice(0, 10);
+      const v3 = holidays.has(date) ? 0.0041 : 0.0082;
       return {
-        date: d.toISOString().slice(0, 10),
+        date,
         weekday: weekdayNames[dow],
         timesfm_daily_prob: "0.0000",
-        baseline_daily_prob: probByDay[dow].toFixed(4),
+        v3_daily_prob: v3.toFixed(4),
+        baseline_daily_prob: baselineByDay[dow].toFixed(4),
       };
     });
   }
@@ -407,7 +511,13 @@
     const endEl = document.getElementById("axis-end");
     if (!barsEl || !rows.length) return;
 
-    const maxP = Math.max(...rows.map((r) => Number(r.baseline_daily_prob) || 0), 0.031);
+    // Forecast-v3: plot v3_daily_prob; fall back to the v1 baseline only
+    // for rows that predate v3. v3 is flat (~0.8%/day) after the Feb 2026
+    // regime break, so the highlighted bar is the top window by weekday
+    // tie-break (first Thursday), not a probability peak.
+    const probOf = (r) => Number(r.v3_daily_prob ?? r.baseline_daily_prob) || 0;
+    const maxP = Math.max(...rows.map(probOf), 0.01);
+    const firstThu = rows.findIndex((r) => r.weekday === "Thursday");
     if (startEl) startEl.textContent = rows[0].date;
     if (midEl) midEl.textContent = rows[Math.floor(rows.length / 2)].date;
     if (endEl) endEl.textContent = rows[rows.length - 1].date;
@@ -415,11 +525,12 @@
     const selectDay = (idx) => {
       const r = rows[idx];
       if (!r || !readoutEl) return;
-      const basePct = (Number(r.baseline_daily_prob) * 100).toFixed(2);
+      const v3Pct = (probOf(r) * 100).toFixed(2);
       const tfmPct = (Number(r.timesfm_daily_prob) * 100).toFixed(2);
+      const isPeak = idx === firstThu;
       readoutEl.innerHTML = `
-        <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong></span>
-        <span>Baseline: <strong>${basePct}%</strong> &middot; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
+        <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong>${isPeak ? " &middot; Top window (tied)" : ""}</span>
+        <span>v3: <strong>${v3Pct}%</strong> &middot; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
       `;
       barsEl.querySelectorAll(".fbar-col").forEach((el, i) => {
         el.classList.toggle("is-active", i === idx);
@@ -428,12 +539,12 @@
 
     barsEl.innerHTML = rows
       .map((r, i) => {
-        const p = Number(r.baseline_daily_prob) || 0;
+        const p = probOf(r);
         const height = p > 0 ? Math.max(14, Math.round((p / maxP) * 90)) : 2;
-        const cls = p >= 0.03 ? "is-peak" : p === 0 ? "is-zero" : "";
+        const cls = i === firstThu ? "is-peak" : p === 0 ? "is-zero" : "";
         return `
           <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
-               aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% baseline probability">
+               aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% v3 probability">
             <div class="fbar-fill" style="height:${height}%"></div>
           </div>
         `;
@@ -447,8 +558,8 @@
       col.addEventListener("click", () => selectDay(idx));
     });
 
-    const firstPeak = rows.findIndex((r) => Number(r.baseline_daily_prob) >= 0.03);
-    selectDay(firstPeak >= 0 ? firstPeak : 0);
+    // Default highlight: first Thursday (top window by tie-break)
+    selectDay(firstThu >= 0 ? firstThu : 0);
   }
 
   function labelForType(type) {
@@ -461,6 +572,8 @@
         return "In-person event";
       case "vpa_enrollment":
         return "VPA enrollment";
+      case "vpa_wave":
+        return "VPA invite wave";
       default:
         return type || "Event";
     }
