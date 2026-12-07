@@ -1,83 +1,341 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RTX 5090 Founders Edition Tracker — $1,999 MSRP</title>
-<style>
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:860px;margin:0 auto;padding:24px;color:#111}
-  .card{border:1px solid #ccc;border-radius:12px;padding:16px;margin:12px 0}
-  .soldout{color:#b00020;font-weight:700}.instock{color:#067d12;font-weight:700}
-  table{border-collapse:collapse;width:100%}th,td{border:1px solid #ddd;padding:8px;text-align:left}
-  a{color:#0b5fff} small{color:#555}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07090c">
+  <title>RTX 5090 Founders Edition Tracker — $1,999 MSRP</title>
+  <meta name="description" content="Live MSRP stock monitor, verified restock event log, and 30-day drop forecast for the NVIDIA GeForce RTX 5090 Founders Edition (Best Buy + NVIDIA Marketplace).">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<h1>RTX 5090 Founders Edition Tracker</h1>
-<p>NVIDIA GeForce RTX 5090 Founders Edition 32 GB at MSRP <strong>$1,999</strong>.
-Best Buy + NVIDIA Marketplace only. No partner cards, no scalpers, no used cards.</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">5090</div>
+        <div class="brand-text">
+          <div class="brand-title">
+            RTX 5090 Founders Edition
+            <span class="brand-tag">MSRP Tracker</span>
+          </div>
+          <div class="brand-sub">32 GB GDDR7 · $1,999 Official Retail Only · No Scalpers / No AIBs</div>
+        </div>
+      </div>
 
-<h2>Current status</h2>
-<div class="card">
-  <h3>Best Buy — $1,999.99 <span class="soldout" id="bb-status">Sold out</span></h3>
-  <p>SKU 6614151, sold by Best Buy. <a href="https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151">Best Buy product page</a></p>
-</div>
-<div class="card">
-  <h3>NVIDIA Marketplace — $1,999.00 <span class="soldout" id="nv-status">Sold out</span></h3>
-  <p>Fulfilled by NVIDIA. <a href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/">NVIDIA Marketplace page</a></p>
-</div>
-<p><small>Last checked: <span id="last-checked">2026-12-07 11:28 MST</span> (updated every 15 min by GitHub Actions — see <code>data/last-check.json</code>).</small></p>
+      <div class="topbar-controls">
+        <div class="live-pill" title="Automated GitHub Actions monitor runs every 15 minutes">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>LIVE · poll <strong id="poll-countdown">60s</strong></span>
+        </div>
+        <button id="btn-sound" class="btn btn-toggle" type="button" aria-pressed="false" title="Play a chime if status flips to IN STOCK">
+          🔕 Sound Off
+        </button>
+        <button id="btn-notify" class="btn btn-toggle" type="button" aria-pressed="false" title="Enable desktop alerts on IN STOCK">
+          Alerts Off
+        </button>
+        <button id="btn-refresh" class="btn" type="button" title="Re-fetch data/last-check.json right now">
+          ↻ Refresh
+        </button>
+      </div>
+    </div>
+  </header>
 
-<h2>Next predicted window</h2>
-<p><strong>Thu Dec 10, 2026, 08:30–09:15 PT</strong> — baseline probability ~3.1% that day, <strong>low confidence</strong>.
-TimesFM 2.5 forecasts essentially zero every day. Only 4 confirmed FE-at-MSRP dates in 677 days, so treat any forecast as a lower bound, not a schedule. See <a href="docs/forecast.md">forecast notes</a>.</p>
+  <main class="container">
+    <!-- Global Stock Alert Banner -->
+    <section id="global-banner" class="status-banner" aria-live="polite">
+      <div class="status-banner-left">
+        <div id="banner-icon" class="status-indicator" aria-hidden="true">●</div>
+        <div>
+          <h1 id="banner-title" class="status-banner-title">All Official MSRP Retailers Currently Sold Out</h1>
+          <p id="banner-sub" class="status-banner-sub">Monitoring Best Buy (SKU 6614151) &amp; NVIDIA Marketplace every 15 minutes via GitHub Actions.</p>
+        </div>
+      </div>
+      <div class="status-banner-meta">
+        <div class="meta-item">
+          <span class="meta-label">Last Checked</span>
+          <span class="meta-value"><span id="last-checked">Loading…</span> (<span id="last-checked-rel">—</span>)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Next Cron Run</span>
+          <span class="meta-value" id="next-cron">--:--</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Feed Source</span>
+          <span class="meta-value" id="check-source">github-action</span>
+        </div>
+      </div>
+    </section>
 
-<h2>Restock timeline (verified only)</h2>
-<table>
-<tr><th>Date</th><th>Retailer</th><th>Price</th><th>Evidence</th></tr>
-<tr><td>Thu 2025-01-30</td><td>Best Buy + NVIDIA</td><td>$1,999.99 / $1,999</td><td>Launch; sold out in minutes</td></tr>
-<tr><td>Thu 2025-02-20</td><td>NVIDIA</td><td>$1,999</td><td>Verified Priority Access enrollment opened (not a public restock)</td></tr>
-<tr><td>Thu 2025-04-17</td><td>Best Buy</td><td>$1,999.99</td><td>HardForum + Best Buy Q&amp;A; no HotStock alert fired</td></tr>
-<tr><td>Thu–Sun 2026-08-06–09</td><td>NVIDIA (QuakeCon, in person)</td><td>$1,999</td><td>Verified Priority Access IRL, Grapevine TX</td></tr>
-<tr><td>Wed 2026-09-16</td><td>Best Buy</td><td>$1,999.99</td><td>Monity caught Sold Out → Add to Cart</td></tr>
-</table>
-<p><small>Full dataset: <a href="data/rtx-5090-fe-restocks.csv">restocks CSV</a> ·
-<a href="data/rtx-5090-fe-daily-availability.csv">daily series (677 days)</a> ·
-<a href="docs/dataset.md">dataset notes</a></small></p>
+    <!-- Live Retailer Monitors -->
+    <div class="section-header" style="margin-top:8px;">
+      <h2 class="section-title">Live Retailer Monitors</h2>
+      <span class="section-note">Direct official listings only · auto-checked via <code>scripts/check_stock.py</code></span>
+    </div>
 
-<h2>Forecast chart</h2>
-<p><img src="assets/forecast-chart.svg" alt="Restock timeline and 30-day forecast" style="max-width:100%"></p>
+    <section class="retailer-grid" aria-label="Retailer stock status">
+      <!-- Best Buy Card -->
+      <article id="bb-card" class="retailer-card">
+        <div class="retailer-head">
+          <div class="retailer-name-row">
+            <div class="retailer-logo logo-bb" aria-hidden="true">BBY</div>
+            <div>
+              <h3 class="retailer-name">Best Buy</h3>
+              <div class="retailer-meta">SKU 6614151 · Sold &amp; Shipped by Best Buy</div>
+            </div>
+          </div>
+          <span id="bb-status" class="status-badge status-soldout"><span class="dot"></span>SOLD OUT</span>
+        </div>
 
-<h2>Live API</h2>
-<div class="card">
-  <p>This page is a static GitHub Pages site — the data above comes from the
-  repo files. A live FastAPI backend runs on Railway and serves the same data
-  as JSON, plus an on-demand live stock check:
-  <code>GET /api/status</code>, <code>/api/restocks</code>,
-  <code>/api/forecast</code>, <code>/api/daily</code>, <code>/api/check</code>.
-  API base URL: <code>https://&lt;railway-domain&gt;</code> — replace with the
-  Railway public domain once assigned. Full reference:
-  <a href="docs/backend.md">docs/backend.md</a>.</p>
-</div>
+        <div class="retailer-price-row">
+          <div class="price-main">
+            <span id="bb-price" class="price-value">$1,999.99</span>
+            <span class="price-label">MSRP</span>
+          </div>
+          <div class="price-sub">Strict MSRP match<br>No 3rd-party sellers</div>
+        </div>
 
-<h2>Auto-buy</h2>
-<p>This repo is the tracker / event log only. Buying is done separately by the
-owner's personal agent with a preapproved Stripe Link wallet payment (max
-$2,250, one card only, first in-stock wins). No card numbers, CVVs, wallet
-tokens or secrets are ever stored here. The GitHub Action never buys.
-See <a href="docs/auto-buy.md">docs/auto-buy.md</a>.</p>
+        <div class="retailer-stats">
+          <div class="mini-stat">
+            <span class="mini-stat-label">Last Verified Drop</span>
+            <span id="bb-last-drop" class="mini-stat-value">2026-09-16</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-label">Typical Window</span>
+            <span class="mini-stat-value">Thu 08:30–09:15 PT</span>
+          </div>
+        </div>
 
-<p><small>No affiliation with NVIDIA or Best Buy. Verify price and availability
-on the retailer page before paying.</small></p>
+        <a id="bb-cta"
+           class="btn btn-primary"
+           data-default-label="Open Best Buy Product Page ↗"
+           href="https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151"
+           target="_blank" rel="noopener noreferrer">
+          Open Best Buy Product Page ↗
+        </a>
+      </article>
 
-<script>
-fetch("data/last-check.json").then(r=>r.json()).then(d=>{
-  document.getElementById("last-checked").textContent = d.last_checked || "unknown";
-  const set=(id,v)=>{const el=document.getElementById(id); if(!el) return;
-    el.textContent = v==="in_stock" ? "IN STOCK" : v==="unknown" ? "Unknown" : "Sold out";
-    el.className = v==="in_stock" ? "instock" : v==="unknown" ? "" : "soldout";};
-  set("bb-status", d.best_buy); set("nv-status", d.nvidia);
-}).catch(()=>{});
-</script>
+      <!-- NVIDIA Marketplace Card -->
+      <article id="nv-card" class="retailer-card">
+        <div class="retailer-head">
+          <div class="retailer-name-row">
+            <div class="retailer-logo logo-nv" aria-hidden="true">NV</div>
+            <div>
+              <h3 class="retailer-name">NVIDIA Marketplace</h3>
+              <div class="retailer-meta">US Store · Fulfilled by NVIDIA</div>
+            </div>
+          </div>
+          <span id="nv-status" class="status-badge status-soldout"><span class="dot"></span>SOLD OUT</span>
+        </div>
+
+        <div class="retailer-price-row">
+          <div class="price-main">
+            <span id="nv-price" class="price-value">$1,999.00</span>
+            <span class="price-label">MSRP</span>
+          </div>
+          <div class="price-sub">Official FE direct<br>Excludes VPA invites</div>
+        </div>
+
+        <div class="retailer-stats">
+          <div class="mini-stat">
+            <span class="mini-stat-label">Last Verified Drop</span>
+            <span id="nv-last-drop" class="mini-stat-value">2026-08-06–09</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-label">Channel Pattern</span>
+            <span class="mini-stat-value">Launch / Events / VPA</span>
+          </div>
+        </div>
+
+        <a id="nv-cta"
+           class="btn btn-primary"
+           data-default-label="Open NVIDIA Marketplace ↗"
+           href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/"
+           target="_blank" rel="noopener noreferrer">
+          Open NVIDIA Marketplace ↗
+        </a>
+      </article>
+    </section>
+
+    <!-- Key Telemetry KPIs -->
+    <section class="kpi-grid" aria-label="Tracker telemetry summary">
+      <div class="kpi-card">
+        <span class="kpi-label">Days Since Last Drop</span>
+        <span id="kpi-days-since" class="kpi-value">82d</span>
+        <span id="kpi-days-sub" class="kpi-sub">Last: 2026-09-16 (Best Buy)</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Verified Drop Dates</span>
+        <span id="kpi-drop-count" class="kpi-value">4 dates</span>
+        <span class="kpi-sub">7 event days in 677 tracked days</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Next Peak Window</span>
+        <span class="kpi-value accent-green">Thu Dec 10</span>
+        <span class="kpi-sub">08:30–09:15 PT · 3.1% baseline (low conf.)</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">30-Day Drop Odds</span>
+        <span class="kpi-value">~27%</span>
+        <span class="kpi-sub">~0.30 expected days (lower bound)</span>
+      </div>
+    </section>
+
+    <!-- 30-Day Restock Forecast -->
+    <div class="section-header">
+      <h2 class="section-title">30-Day Restock Probability Forecast</h2>
+      <span class="section-note">Dec 8, 2026 – Jan 6, 2027 · Interactive readout from <code>data/timesfm-forecast.csv</code></span>
+    </div>
+
+    <section class="forecast-layout">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Daily Baseline Probability (30-Day Horizon)</h3>
+            <p class="panel-sub">Hover or click any day bar to compare Baseline weekday rate vs TimesFM 2.5 zero-shot output.</p>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--nv-green-bright);"></span>Peak Thu (3.1%)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8;"></span>Other (1.0%)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#222c3a;"></span>Mon/Tue (0%)</span>
+          </div>
+        </div>
+
+        <div class="chart-wrap">
+          <div id="forecast-bars" class="chart-bars" role="group" aria-label="30 day probability bars"></div>
+          <div class="chart-axis">
+            <span id="axis-start">2026-12-08</span>
+            <span id="axis-mid">2026-12-23</span>
+            <span id="axis-end">2027-01-06</span>
+          </div>
+        </div>
+
+        <div id="forecast-readout" class="chart-readout">
+          <span><strong>Thursday, 2026-12-10</strong> · Peak Thursday window</span>
+          <span>Baseline: <strong style="color:var(--nv-green-bright)">3.09%</strong> &nbsp;|&nbsp; TimesFM 2.5: <strong>0.00%</strong></span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">Weekday Signal vs TimesFM 2.5</h3>
+        <p class="panel-sub">Empirical event rate by day of week (677-day history).</p>
+
+        <div id="weekday-bars" class="weekday-list"></div>
+
+        <div class="model-callout">
+          <strong>Why baseline beats TimesFM here:</strong> TimesFM 2.5 collapses to <code>0.0000–0.0001/day</code> when trained on 677 mostly-zero days. Baseline transparently reflects the 3 Thursday observations, though both are lower bounds since trackers can miss brief drops. <a href="docs/forecast.md">Read forecast notes →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 677-Day Availability Strip -->
+    <div class="section-header">
+      <h2 class="section-title">Historical Availability Heatmap</h2>
+      <span id="heatmap-count" class="section-note">677 days tracked · Jan 2025 → Dec 2026</span>
+    </div>
+
+    <section class="panel">
+      <div class="heatmap-scroll">
+        <div id="heatmap-grid" class="heatmap-grid" aria-label="677-day availability heatmap"></div>
+      </div>
+      <div class="heatmap-footer">
+        <div id="heatmap-hover">Hover any square to inspect daily retailer status.</div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--nv-green-bright);"></span>Verified Drop</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#3b1c26;"></span>Confirmed Sold Out</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#171e29;border:1px solid var(--border);"></span>Unobserved</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Verified Restock Timeline -->
+    <div class="section-header">
+      <h2 class="section-title">Verified Restock Event Log</h2>
+      <div class="filter-bar" role="group" aria-label="Filter restock events">
+        <button class="filter-chip active" type="button" data-filter="all">All Events</button>
+        <button class="filter-chip" type="button" data-filter="bestbuy">Best Buy</button>
+        <button class="filter-chip" type="button" data-filter="nvidia">NVIDIA</button>
+        <button class="filter-chip" type="button" data-filter="online">Online Drops</button>
+      </div>
+    </div>
+
+    <section class="panel" style="padding-top:12px;">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Retailer &amp; Type</th>
+              <th>Price / Window</th>
+              <th>Confidence</th>
+              <th>Evidence &amp; Notes</th>
+            </tr>
+          </thead>
+          <tbody id="restocks-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Auto-Buy Separation & Raw Data -->
+    <div class="section-header">
+      <h2 class="section-title">Architecture &amp; Open Data</h2>
+      <span class="section-note">Strict read-only tracker · zero credentials stored</span>
+    </div>
+
+    <section class="bottom-grid">
+      <div class="panel">
+        <h3 class="panel-title">Auto-Buy Guardrails</h3>
+        <p class="panel-sub">This repository and GitHub Action are strictly a read-only stock monitor &amp; event log — they never initiate checkout.</p>
+        <ul class="spec-list">
+          <li><span class="spec-key">Repo / Actions Role</span><span class="spec-val">Monitor + Log + Issue Alert Only</span></li>
+          <li><span class="spec-key">Checkout Execution</span><span class="spec-val">Separate Personal Agent</span></li>
+          <li><span class="spec-key">Target Item</span><span class="spec-val">RTX 5090 FE 32GB (Qty 1)</span></li>
+          <li><span class="spec-key">Hard Price Cap</span><span class="spec-val">$1,999 MSRP / $2,250 Max Total</span></li>
+          <li><span class="spec-key">Secrets / Payment Data</span><span class="spec-val">None Stored Here</span></li>
+        </ul>
+        <div class="resource-links">
+          <a class="btn" href="docs/auto-buy.md">Auto-Buy Spec</a>
+          <a class="btn" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/actions" target="_blank" rel="noopener noreferrer">GitHub Actions ↗</a>
+          <a class="btn" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/issues" target="_blank" rel="noopener noreferrer">Restock Issues ↗</a>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">Machine-Readable Feeds</h3>
+        <p class="panel-sub">All live state and historical datasets are published directly as versioned files in this repo.</p>
+        <ul class="spec-list">
+          <li><span class="spec-key">Live Status JSON</span><span class="spec-val"><a href="data/last-check.json">data/last-check.json</a></span></li>
+          <li><span class="spec-key">Verified Restocks</span><span class="spec-val"><a href="data/rtx-5090-fe-restocks.csv">rtx-5090-fe-restocks.csv</a></span></li>
+          <li><span class="spec-key">677-Day Daily Series</span><span class="spec-val"><a href="data/rtx-5090-fe-daily-availability.csv">rtx-5090-fe-daily-availability.csv</a></span></li>
+          <li><span class="spec-key">30-Day Forecast CSV</span><span class="spec-val"><a href="data/timesfm-forecast.csv">timesfm-forecast.csv</a></span></li>
+          <li><span class="spec-key">Static Chart SVG</span><span class="spec-val"><a href="assets/forecast-chart.svg">assets/forecast-chart.svg</a></span></li>
+        </ul>
+        <div class="resource-links">
+          <a class="btn" href="docs/dataset.md">Dataset Notes</a>
+          <a class="btn" href="docs/forecast.md">Forecast Notes</a>
+          <a class="btn" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker" target="_blank" rel="noopener noreferrer">View Repo ↗</a>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">Live API (Railway)</h3>
+        <p class="panel-sub">A live FastAPI backend runs on Railway and serves the same data as JSON, plus an on-demand live stock check. This page is a static GitHub Pages site — it falls back to the repo files above if the API is unreachable.</p>
+        <ul class="spec-list">
+          <li><span class="spec-key">API Base URL</span><span class="spec-val"><code>https://&lt;railway-domain&gt;</code> — replace with the Railway public domain once assigned</span></li>
+          <li><span class="spec-key">Endpoints</span><span class="spec-val"><code>GET /api/status</code>, <code>/api/restocks</code>, <code>/api/forecast</code>, <code>/api/daily</code>, <code>/api/check</code>, <code>GET /api/forecast/evaluate</code></span></li>
+          <li><span class="spec-key">Reference</span><span class="spec-val"><a href="docs/backend.md">docs/backend.md</a></span></li>
+        </ul>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>No affiliation with NVIDIA or Best Buy. Always verify price and seller directly on the retailer page before purchasing.</span>
+      <span class="mono">RTX 5090 FE · $1,999 MSRP Tracker</span>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="assets/app.js"></script>
 </body>
 </html>
