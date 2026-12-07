@@ -60,7 +60,7 @@
             <div class="uptime-axis">
               <span>90 days ago</span>
               <span class="uptime-axis-line" aria-hidden="true"></span>
-              <span id="bb-summary">1 restock day in last 90d</span>
+              <span id="bb-summary">0 restock days in last 90d</span>
               <span class="uptime-axis-line" aria-hidden="true"></span>
               <span>Today</span>
             </div>
@@ -113,8 +113,8 @@
 
         <div class="card forecast-card">
           <div class="forecast-summary">
-            <span class="forecast-window">Next peak window: <strong>Thu Dec 10, 08:30–09:15 PT</strong> (3.2% forecast-v2, low confidence)</span>
-            <span class="forecast-note-inline">~0.28 expected days in 30d (lower bound)</span>
+            <span class="forecast-window">Next peak window: <strong>Thu Dec 10, 08:30–09:15 PT</strong> (0.8% forecast-v3, low confidence)</span>
+            <span class="forecast-note-inline">~0.23 expected days in 30d (v3, online, lower bound)</span>
           </div>
 
           <div id="forecast-bars" class="forecast-bars" role="group" aria-label="30-day restock probability bars"></div>
@@ -125,12 +125,12 @@
           </div>
 
           <div id="forecast-readout" class="forecast-readout">
-            <span><strong>Thursday, 2026-12-10</strong></span>
-            <span>Baseline: <strong>3.09%</strong> &middot; TimesFM 2.5: <strong>0.00%</strong></span>
+            <span><strong>Thursday, 2026-12-10</strong> &middot; Top window (tied)</span>
+            <span>v3: <strong>0.82%</strong> &middot; TimesFM 2.5: <strong>0.00%</strong></span>
           </div>
 
           <p class="forecast-footnote">
-            Only 4 verified FE-at-MSRP dates exist in 677 days. TimesFM 2.5 collapses to 0.0000–0.0001/day on sparse binary series; treat the weekday baseline as a lower bound, not a schedule.
+            64 event days in 677 days — dense drops Jan 2025–Feb 2026, then a hard stop: last online sighting Feb 2, 2026. TimesFM 2.5 collapses to 0.0000–0.0021/day on sparse binary series; treat forecast-v3 as a lower bound, not a schedule.
           </p>
         </div>
       </section>
