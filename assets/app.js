@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  // Fallback data in case fetch is unavailable (e.g., file:// preview)
+  const API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
+  const API_ENABLED = true;
+
   const FALLBACK_CHECK = {
     last_checked: "2026-12-07T11:50:00-07:00",
     best_buy: "sold_out",
@@ -10,48 +12,6 @@
     price_nvidia_usd: 1999.0,
     source: "github-action",
   };
-
-  // Live Railway backend (public domain — NOT the .railway.internal
-  // address, which is only reachable inside Railway's private network
-  // and cannot be reached by GitHub Pages visitors).
-  const API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
-  const API_ENABLED = true;
-
-  // Fetch JSON with a timeout so a dead/slow API falls back quickly.
-  async function fetchJSON(url, timeoutMs = 8000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      return await resp.json();
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  // Normalise an API list response to the shape parseCSV produces:
-  // an array of objects whose values are all strings. The API coerces
-  // numbers (event_flag 1, bestbuy_in_stock 0) and nulls, but the
-  // renderers below do strict string comparisons (r.event_flag === "1"),
-  // so without this the heatmap/restock rendering would silently break.
-  function apiRows(payload) {
-    const rows = Array.isArray(payload) ? payload : payload?.rows || payload?.items || [];
-    if (!Array.isArray(rows)) return [];
-    return rows.map((row) => {
-      const obj = {};
-      for (const [k, v] of Object.entries(row)) obj[k] = v == null ? "" : String(v);
-      return obj;
-    });
-  }
-
-  // Show where the live status came from. Only touches #api-source;
-  // #check-source is set by renderCheckStatus to data.source.
-  function setApiSource(viaApi) {
-    state.apiUsed = viaApi;
-    const el = document.getElementById("api-source");
-    if (el) el.textContent = viaApi ? "Live via Railway API" : "Local data (API unreachable)";
-  }
 
   const FALLBACK_RESTOCKS = [
     {
@@ -87,11 +47,11 @@
       weekday: "Thursday",
       retailer: "Best Buy",
       price_usd: "1999.99",
-      availability_duration: "minutes (sold out in queue)",
+      availability_duration: "minutes (sold out while buyers were in queue)",
       source_url: "https://hardforum.com/threads/h-stock-alerts-tips-tears-2025.2005068/page-213",
       confidence: "confirmed",
       event_type: "restock",
-      notes: "Best Buy morning FE drop corroborated by HardForum + Best Buy Q&A; no HotStock alert fired.",
+      notes: "Best Buy morning FE drop corroborated by HardForum and Best Buy Q&A; no HotStock alert fired.",
     },
     {
       event_id: "E02-NV",
@@ -104,7 +64,7 @@
       source_url: "http://blog.rottenwifi.com/nvidias-rtx-50-series-verified-priority-access-is-real-but-u-s-availability-needs-a-date-check/",
       confidence: "confirmed",
       event_type: "vpa_enrollment",
-      notes: "Verified Priority Access US enrollment opened (invite-only, not a public restock).",
+      notes: "Verified Priority Access US enrollment opened (invite-only; not a public restock).",
     },
     {
       event_id: "E01-NV",
@@ -117,7 +77,7 @@
       source_url: "https://www.polygon.com/news/518422/nvidia-rtx-geforce-5080-5090-graphics-cards-sold-out",
       confidence: "confirmed",
       event_type: "launch",
-      notes: "Launch day, 6am PT / 9am ET. Sold out within minutes.",
+      notes: "Launch day, 6:00 AM PT / 9:00 AM ET. Sold out within minutes.",
     },
     {
       event_id: "E01-BB",
@@ -130,18 +90,8 @@
       source_url: "https://www.polygon.com/news/518422/nvidia-rtx-geforce-5080-5090-graphics-cards-sold-out",
       confidence: "confirmed",
       event_type: "launch",
-      notes: "Launch day. Sold out within minutes across major US retailers.",
+      notes: "Launch day. Sold out within minutes at Best Buy and all major US retailers.",
     },
-  ];
-
-  const WEEKDAY_RATES = [
-    { short: "Mon", name: "Monday", hits: 0, total: 97, prob: 0.0 },
-    { short: "Tue", name: "Tuesday", hits: 0, total: 96, prob: 0.0 },
-    { short: "Wed", name: "Wednesday", hits: 1, total: 96, prob: 0.0104 },
-    { short: "Thu", name: "Thursday", hits: 3, total: 97, prob: 0.0309, peak: true },
-    { short: "Fri", name: "Friday", hits: 1, total: 97, prob: 0.0103 },
-    { short: "Sat", name: "Saturday", hits: 1, total: 97, prob: 0.0103 },
-    { short: "Sun", name: "Sunday", hits: 1, total: 97, prob: 0.0103 },
   ];
 
   const state = {
@@ -150,15 +100,31 @@
     forecast: [],
     daily: [],
     activeFilter: "all",
-    soundEnabled: false,
-    notifyEnabled: false,
-    lastAlertedKey: "",
     apiUsed: false,
-    pollIntervalSec: 60,
-    pollRemainingSec: 60,
   };
 
-  // RFC-4180 CSV parser
+  async function fetchJSON(url, timeoutMs = 8000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(url, { cache: "no-store", signal: controller.signal });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function apiRows(payload) {
+    const rows = Array.isArray(payload) ? payload : payload?.rows || payload?.items || [];
+    if (!Array.isArray(rows)) return [];
+    return rows.map((row) => {
+      const obj = {};
+      for (const [k, v] of Object.entries(row)) obj[k] = v == null ? "" : String(v);
+      return obj;
+    });
+  }
+
   function parseCSV(text) {
     const rows = [];
     let row = [];
@@ -185,7 +151,7 @@
           field = "";
         } else if (ch === "\n") {
           row.push(field.replace(/\r$/, ""));
-          if (row.some((cell) => cell.length > 0)) rows.push(row);
+          if (row.some((c) => c.length > 0)) rows.push(row);
           row = [];
           field = "";
         } else {
@@ -195,7 +161,7 @@
     }
     if (field.length > 0 || row.length > 0) {
       row.push(field.replace(/\r$/, ""));
-      if (row.some((cell) => cell.length > 0)) rows.push(row);
+      if (row.some((c) => c.length > 0)) rows.push(row);
     }
     if (rows.length < 2) return [];
     const headers = rows[0].map((h) => h.trim());
@@ -228,6 +194,27 @@
     });
   }
 
+  function formatLongDate(dateStr, endDateStr) {
+    const d = new Date(`${dateStr}T12:00:00Z`);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    const base = d.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    if (!endDateStr) return base;
+    const e = new Date(`${endDateStr}T12:00:00Z`);
+    if (Number.isNaN(e.getTime())) return `${base} – ${endDateStr}`;
+    const endFmt = e.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    return `${base} – ${endFmt}`;
+  }
+
   function formatTimestamp(iso) {
     if (!iso) return { exact: "Unknown", relative: "—" };
     const date = new Date(iso);
@@ -236,7 +223,6 @@
     const exact = date.toLocaleString(undefined, {
       month: "short",
       day: "numeric",
-      year: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       timeZoneName: "short",
@@ -244,13 +230,10 @@
 
     const diffMs = Date.now() - date.getTime();
     let relative;
-    if (diffMs < 0) {
-      relative = "just now";
-    } else if (diffMs < 60_000) {
-      relative = `${Math.max(1, Math.floor(diffMs / 1000))}s ago`;
-    } else if (diffMs < 3_600_000) {
-      relative = `${Math.floor(diffMs / 60_000)}m ago`;
-    } else if (diffMs < 86_400_000) {
+    if (diffMs < 0) relative = "just now";
+    else if (diffMs < 60_000) relative = `${Math.max(1, Math.floor(diffMs / 1000))}s ago`;
+    else if (diffMs < 3_600_000) relative = `${Math.floor(diffMs / 60_000)}m ago`;
+    else if (diffMs < 86_400_000) {
       const h = Math.floor(diffMs / 3_600_000);
       const m = Math.floor((diffMs % 3_600_000) / 60_000);
       relative = `${h}h ${m}m ago`;
@@ -260,100 +243,41 @@
     return { exact, relative };
   }
 
-  function daysBetween(dateStr, refDate = new Date()) {
-    const parsed = new Date(`${dateStr}T12:00:00Z`);
-    if (Number.isNaN(parsed.getTime())) return null;
-    const diff = Math.floor((refDate.getTime() - parsed.getTime()) / 86_400_000);
-    return Math.max(0, diff);
-  }
-
   function showToast(msg) {
-    const toast = document.getElementById("toast");
-    if (!toast) return;
-    toast.textContent = msg;
-    toast.classList.add("show");
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => toast.classList.remove("show"), 2600);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2500);
   }
 
-  function playAlertTone(isStockAlert = false) {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const notes = isStockAlert ? [880, 1174.66, 1567.98] : [660, 880];
-      notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = isStockAlert ? "triangle" : "sine";
-        osc.frequency.value = freq;
-        const t = ctx.currentTime + i * 0.11;
-        gain.gain.setValueAtTime(0.001, t);
-        gain.gain.exponentialRampToValueAtTime(0.14, t + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(t);
-        osc.stop(t + 0.24);
-      });
-    } catch {
-      // Ignore Web Audio errors when autoplay is blocked
-    }
-  }
-
-  function maybeFireStockAlert(data) {
-    const inStockRetailers = [];
-    if (data.best_buy === "in_stock") inStockRetailers.push("Best Buy ($1,999.99)");
-    if (data.nvidia === "in_stock") inStockRetailers.push("NVIDIA Marketplace ($1,999.00)");
-    if (!inStockRetailers.length) return;
-
-    const alertKey = `${data.last_checked}:${inStockRetailers.join(",")}`;
-    if (state.lastAlertedKey === alertKey) return;
-    state.lastAlertedKey = alertKey;
-
-    if (state.soundEnabled) playAlertTone(true);
-    if (state.notifyEnabled && "Notification" in window && Notification.permission === "granted") {
-      new Notification("RTX 5090 FE IN STOCK AT MSRP!", {
-        body: `Detected at: ${inStockRetailers.join(" & ")}`,
-      });
+  function setApiSource(viaApi) {
+    state.apiUsed = viaApi;
+    const el = document.getElementById("api-source");
+    if (el) el.textContent = viaApi ? "Live via Railway API" : "Local data (API unreachable)";
+    const statusEl = document.getElementById("monitor-status");
+    if (statusEl) {
+      statusEl.textContent = viaApi ? "Operational" : "Static Fallback";
+      statusEl.className = `component-status ${viaApi ? "status-operational" : "status-muted"}`;
     }
   }
 
   function applyRetailerStatus(prefix, status, priceVal, fallbackPrice) {
-    const card = document.getElementById(`${prefix}-card`);
-    const badge = document.getElementById(`${prefix}-status`);
+    const statusEl = document.getElementById(`${prefix}-status`);
     const priceEl = document.getElementById(`${prefix}-price`);
-    const cta = document.getElementById(`${prefix}-cta`);
-
     if (priceEl) priceEl.textContent = formatUSD(priceVal, fallbackPrice);
-    if (!card || !badge) return;
-
-    card.classList.remove("is-instock", "is-unknown");
-    badge.classList.remove("status-soldout", "status-instock", "status-unknown");
+    if (!statusEl) return;
 
     if (status === "in_stock") {
-      card.classList.add("is-instock");
-      badge.classList.add("status-instock");
-      badge.innerHTML = `<span class="dot"></span>IN STOCK`;
-      if (cta) {
-        cta.classList.add("btn-buy-now");
-        cta.textContent = "BUY NOW AT MSRP ↗";
-      }
+      statusEl.textContent = "In Stock";
+      statusEl.className = "component-status status-instock";
     } else if (status === "unknown") {
-      card.classList.add("is-unknown");
-      badge.classList.add("status-unknown");
-      badge.innerHTML = `<span class="dot"></span>UNKNOWN`;
-      if (cta) {
-        cta.classList.remove("btn-buy-now");
-        cta.textContent = cta.dataset.defaultLabel || "Check Retailer Page ↗";
-      }
+      statusEl.textContent = "Unknown";
+      statusEl.className = "component-status status-unknown";
     } else {
-      badge.classList.add("status-soldout");
-      badge.innerHTML = `<span class="dot"></span>SOLD OUT`;
-      if (cta) {
-        cta.classList.remove("btn-buy-now");
-        cta.textContent = cta.dataset.defaultLabel || "Open Retailer Page ↗";
-      }
+      statusEl.textContent = "Sold Out";
+      statusEl.className = "component-status status-soldout";
     }
   }
 
@@ -362,124 +286,142 @@
     applyRetailerStatus("bb", data.best_buy, data.price_best_buy_usd, "$1,999.99");
     applyRetailerStatus("nv", data.nvidia, data.price_nvidia_usd, "$1,999.00");
 
-    const banner = document.getElementById("global-banner");
-    const bannerTitle = document.getElementById("banner-title");
-    const bannerSub = document.getElementById("banner-sub");
-    const bannerIcon = document.getElementById("banner-icon");
     const ts = formatTimestamp(data.last_checked);
-
     const checkedEl = document.getElementById("last-checked");
-    const checkedRelEl = document.getElementById("last-checked-rel");
-    const sourceEl = document.getElementById("check-source");
+    const relEl = document.getElementById("last-checked-rel");
     if (checkedEl) checkedEl.textContent = ts.exact;
-    if (checkedRelEl) checkedRelEl.textContent = ts.relative;
-    if (sourceEl) sourceEl.textContent = data.source || "github-action";
+    if (relEl) relEl.textContent = ts.relative;
 
+    const banner = document.getElementById("global-banner");
+    const titleEl = document.getElementById("banner-title");
+    const subEl = document.getElementById("banner-sub");
     const anyInStock = data.best_buy === "in_stock" || data.nvidia === "in_stock";
     const anyUnknown = data.best_buy === "unknown" || data.nvidia === "unknown";
 
     if (banner) {
-      banner.classList.remove("state-instock", "state-unknown");
+      banner.classList.remove("state-instock", "state-soldout", "state-unknown");
       if (anyInStock) {
         banner.classList.add("state-instock");
         const where = [
           data.best_buy === "in_stock" ? "Best Buy ($1,999.99)" : null,
           data.nvidia === "in_stock" ? "NVIDIA Marketplace ($1,999.00)" : null,
         ].filter(Boolean).join(" & ");
-        bannerTitle.textContent = `IN STOCK DETECTED — ${where}`;
-        bannerSub.textContent = "Add to Cart at MSRP detected by automated monitor. Verify on retailer page immediately.";
-        if (bannerIcon) bannerIcon.textContent = "⚡";
-        document.title = "🟢 IN STOCK — RTX 5090 FE Tracker";
+        titleEl.textContent = `In Stock at MSRP — ${where}`;
+        subEl.textContent = "Add to Cart detected at MSRP. Verify availability directly on the retailer page.";
+        document.title = "In Stock — RTX 5090 FE Status";
       } else if (anyUnknown) {
         banner.classList.add("state-unknown");
-        bannerTitle.textContent = "No MSRP Stock Confirmed — Partial Check Warning";
-        bannerSub.textContent = "At least one retailer returned an ambiguous or bot-blocked response; no false restock recorded.";
-        if (bannerIcon) bannerIcon.textContent = "!";
-        document.title = "RTX 5090 Founders Edition Tracker — $1,999 MSRP";
+        titleEl.textContent = "Status Partially Unconfirmed";
+        subEl.textContent = "One or more retailer pages returned an ambiguous or blocked response. No restock recorded.";
+        document.title = "RTX 5090 Founders Edition Status";
       } else {
-        bannerTitle.textContent = "All Official MSRP Retailers Currently Sold Out";
-        bannerSub.textContent = "Monitoring Best Buy (SKU 6614151) & NVIDIA Marketplace every 15 minutes via GitHub Actions.";
-        if (bannerIcon) bannerIcon.textContent = "●";
-        document.title = "RTX 5090 Founders Edition Tracker — $1,999 MSRP";
+        banner.classList.add("state-soldout");
+        titleEl.textContent = "All Official Retailers Sold Out";
+        subEl.textContent = "Monitoring Best Buy (SKU 6614151) and NVIDIA Marketplace at $1,999 MSRP every 15 minutes.";
+        document.title = "RTX 5090 Founders Edition Status";
       }
     }
-
-    maybeFireStockAlert(data);
   }
 
-  function updateCountdowns() {
-    // Next 15-minute cron tick (:00, :15, :30, :45)
-    const now = new Date();
-    const mins = now.getMinutes();
-    const secs = now.getSeconds();
-    const nextQuarterMin = (Math.floor(mins / 15) + 1) * 15;
-    let remainingSec = (nextQuarterMin - mins) * 60 - secs;
-    if (remainingSec < 0) remainingSec = 0;
-    const mm = String(Math.floor(remainingSec / 60)).padStart(2, "0");
-    const ss = String(remainingSec % 60).padStart(2, "0");
-    const nextCronEl = document.getElementById("next-cron");
-    if (nextCronEl) nextCronEl.textContent = `${mm}:${ss}`;
+  function renderUptimeStrip(containerId, readoutId, summaryId, rows, colKey, retailerLabel) {
+    const strip = document.getElementById(containerId);
+    const readout = document.getElementById(readoutId);
+    const summary = document.getElementById(summaryId);
+    if (!strip || !rows.length) return;
 
-    // Relative time refresh
-    if (state.lastCheck?.last_checked) {
-      const ts = formatTimestamp(state.lastCheck.last_checked);
-      const rel = document.getElementById("last-checked-rel");
-      if (rel) rel.textContent = ts.relative;
+    const windowRows = rows.slice(-90);
+    const dropDays = windowRows.filter((r) => r[colKey] === "1").length;
+    const pct = ((dropDays / windowRows.length) * 100).toFixed(2);
+    if (summary) {
+      summary.textContent = dropDays === 0
+        ? `0 restock days in last ${windowRows.length}d`
+        : `${dropDays} restock day${dropDays === 1 ? "" : "s"} (${pct}%) in last ${windowRows.length}d`;
     }
 
-    // Auto-poll UI refresh countdown
-    state.pollRemainingSec -= 1;
-    if (state.pollRemainingSec <= 0) {
-      state.pollRemainingSec = state.pollIntervalSec;
-      loadLastCheck(false);
-    }
-    const pollEl = document.getElementById("poll-countdown");
-    if (pollEl) pollEl.textContent = `${state.pollRemainingSec}s`;
+    const frag = document.createDocumentFragment();
+    windowRows.forEach((r) => {
+      const val = r[colKey];
+      const bar = document.createElement("div");
+      const cls = val === "1" ? "bar-drop" : val === "0" ? "bar-soldout" : "";
+      bar.className = `uptime-bar ${cls}`;
+      bar.tabIndex = 0;
+      const statusLabel = val === "1" ? "Verified In Stock" : val === "0" ? "Confirmed Sold Out" : "Unobserved";
+      bar.setAttribute("aria-label", `${r.date} (${r.weekday}): ${statusLabel}`);
+      const show = () => {
+        if (!readout) return;
+        readout.innerHTML = `<span><strong>${escapeHTML(r.date)}</strong> (${escapeHTML(r.weekday)})</span><span>${escapeHTML(retailerLabel)}: <strong>${statusLabel}</strong></span>`;
+      };
+      bar.addEventListener("mouseenter", show);
+      bar.addEventListener("focus", show);
+      bar.addEventListener("click", show);
+      frag.appendChild(bar);
+    });
+
+    strip.innerHTML = "";
+    strip.appendChild(frag);
   }
 
-  function renderWeekdayBars() {
-    const container = document.getElementById("weekday-bars");
-    if (!container) return;
-    const maxProb = Math.max(...WEEKDAY_RATES.map((d) => d.prob), 0.031);
-    container.innerHTML = WEEKDAY_RATES.map((d) => {
-      const width = maxProb > 0 ? Math.round((d.prob / maxProb) * 100) : 0;
-      return `
-        <div class="weekday-row ${d.peak ? "is-peak" : ""}">
-          <span class="weekday-name">${d.short}</span>
-          <div class="weekday-track">
-            <div class="weekday-bar" style="width:${width}%"></div>
-          </div>
-          <span class="weekday-pct">${(d.prob * 100).toFixed(1)}%</span>
-        </div>
-      `;
-    }).join("");
+  function renderDailyStrips(rows) {
+    if (!rows.length) return;
+    renderUptimeStrip("bb-strip", "bb-readout", "bb-summary", rows, "bestbuy_in_stock", "Best Buy");
+    renderUptimeStrip("nv-strip", "nv-readout", "nv-summary", rows, "nvidia_in_stock", "NVIDIA Marketplace");
+  }
+
+  function buildFallbackDaily() {
+    const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const end = new Date("2026-12-07T12:00:00Z");
+    return Array.from({ length: 90 }, (_, idx) => {
+      const d = new Date(end.getTime() - (89 - idx) * 86_400_000);
+      const iso = d.toISOString().slice(0, 10);
+      return {
+        date: iso,
+        weekday: weekdayNames[d.getUTCDay()],
+        bestbuy_in_stock: iso === "2026-09-16" ? "1" : iso === "2026-12-07" ? "0" : "unknown",
+        nvidia_in_stock: iso === "2026-12-07" ? "0" : "unknown",
+        event_flag: iso === "2026-09-16" ? "1" : "0",
+      };
+    });
+  }
+
+  function buildFallbackForecast() {
+    const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const probByDay = { 0: 0.0103, 1: 0, 2: 0, 3: 0.0104, 4: 0.0309, 5: 0.0103, 6: 0.0103 };
+    const start = new Date("2026-12-08T12:00:00Z");
+    return Array.from({ length: 30 }, (_, i) => {
+      const d = new Date(start.getTime() + i * 86_400_000);
+      const dow = d.getUTCDay();
+      return {
+        date: d.toISOString().slice(0, 10),
+        weekday: weekdayNames[dow],
+        timesfm_daily_prob: "0.0000",
+        baseline_daily_prob: probByDay[dow].toFixed(4),
+      };
+    });
   }
 
   function renderForecastChart(rows) {
     const barsEl = document.getElementById("forecast-bars");
     const readoutEl = document.getElementById("forecast-readout");
-    const startLabel = document.getElementById("axis-start");
-    const midLabel = document.getElementById("axis-mid");
-    const endLabel = document.getElementById("axis-end");
+    const startEl = document.getElementById("axis-start");
+    const midEl = document.getElementById("axis-mid");
+    const endEl = document.getElementById("axis-end");
     if (!barsEl || !rows.length) return;
 
     const maxP = Math.max(...rows.map((r) => Number(r.baseline_daily_prob) || 0), 0.031);
-
-    if (startLabel) startLabel.textContent = rows[0].date;
-    if (midLabel) midLabel.textContent = rows[Math.floor(rows.length / 2)].date;
-    if (endLabel) endLabel.textContent = rows[rows.length - 1].date;
+    if (startEl) startEl.textContent = rows[0].date;
+    if (midEl) midEl.textContent = rows[Math.floor(rows.length / 2)].date;
+    if (endEl) endEl.textContent = rows[rows.length - 1].date;
 
     const selectDay = (idx) => {
       const r = rows[idx];
       if (!r || !readoutEl) return;
       const basePct = (Number(r.baseline_daily_prob) * 100).toFixed(2);
       const tfmPct = (Number(r.timesfm_daily_prob) * 100).toFixed(2);
-      const isPeak = Number(r.baseline_daily_prob) >= 0.03;
       readoutEl.innerHTML = `
-        <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong>${isPeak ? " · Peak Thursday window" : ""}</span>
-        <span>Baseline: <strong style="color:${isPeak ? "var(--nv-green-bright)" : "var(--text)"}">${basePct}%</strong> &nbsp;|&nbsp; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
+        <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong></span>
+        <span>Baseline: <strong>${basePct}%</strong> &middot; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
       `;
-      barsEl.querySelectorAll(".bar-col").forEach((el, i) => {
+      barsEl.querySelectorAll(".fbar-col").forEach((el, i) => {
         el.classList.toggle("is-active", i === idx);
       });
     };
@@ -487,113 +429,48 @@
     barsEl.innerHTML = rows
       .map((r, i) => {
         const p = Number(r.baseline_daily_prob) || 0;
-        const pctHeight = p > 0 ? Math.max(12, Math.round((p / maxP) * 92)) : 2;
-        const cls = p >= 0.03 ? "is-peak" : p > 0 ? "is-mid" : "is-zero";
+        const height = p > 0 ? Math.max(14, Math.round((p / maxP) * 90)) : 2;
+        const cls = p >= 0.03 ? "is-peak" : p === 0 ? "is-zero" : "";
         return `
-          <div class="bar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
+          <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
                aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% baseline probability">
-            <div class="bar-fill" style="height:${pctHeight}%"></div>
+            <div class="fbar-fill" style="height:${height}%"></div>
           </div>
         `;
       })
       .join("");
 
-    barsEl.querySelectorAll(".bar-col").forEach((col) => {
+    barsEl.querySelectorAll(".fbar-col").forEach((col) => {
       const idx = Number(col.dataset.idx);
       col.addEventListener("mouseenter", () => selectDay(idx));
       col.addEventListener("focus", () => selectDay(idx));
       col.addEventListener("click", () => selectDay(idx));
     });
 
-    // Default highlight: first Thursday peak
     const firstPeak = rows.findIndex((r) => Number(r.baseline_daily_prob) >= 0.03);
     selectDay(firstPeak >= 0 ? firstPeak : 0);
   }
 
-  function renderHeatmap(rows) {
-    const grid = document.getElementById("heatmap-grid");
-    const hoverEl = document.getElementById("heatmap-hover");
-    const countEl = document.getElementById("heatmap-count");
-    if (!grid || !rows.length) return;
-
-    const eventDays = rows.filter((r) => r.event_flag === "1").length;
-    if (countEl) {
-      countEl.textContent = `${rows.length} days tracked (${rows[0].date} → ${rows[rows.length - 1].date}) · ${eventDays} event days`;
-    }
-
-    const frag = document.createDocumentFragment();
-    rows.forEach((r) => {
-      const cell = document.createElement("div");
-      const isDrop = r.event_flag === "1";
-      const isSoldOut = !isDrop && (r.bestbuy_in_stock === "0" || r.nvidia_in_stock === "0");
-      cell.className = `hm-cell ${isDrop ? "hm-drop" : isSoldOut ? "hm-soldout" : ""}`;
-      cell.title = `${r.date} (${r.weekday})`;
-      cell.addEventListener("mouseenter", () => {
-        if (!hoverEl) return;
-        const statusText = isDrop
-          ? "VERIFIED DROP / EVENT"
-          : isSoldOut
-          ? "Confirmed Sold Out"
-          : "Unobserved (unknown)";
-        hoverEl.innerHTML = `<strong>${escapeHTML(r.date)}</strong> (${escapeHTML(r.weekday)}) — <span style="color:${isDrop ? "var(--nv-green-bright)" : isSoldOut ? "#fb7185" : "var(--text-muted)"}">${statusText}</span>`;
-      });
-      frag.appendChild(cell);
-    });
-    grid.innerHTML = "";
-    grid.appendChild(frag);
-  }
-
-  function tagForType(type) {
+  function labelForType(type) {
     switch (type) {
       case "restock":
-        return `<span class="tag tag-restock">Restock</span>`;
+        return "Online restock";
       case "launch":
-        return `<span class="tag tag-launch">Launch</span>`;
+        return "Launch";
       case "event_sale":
-        return `<span class="tag tag-event">In-Person Event</span>`;
+        return "In-person event";
       case "vpa_enrollment":
-        return `<span class="tag tag-vpa">VPA Enroll</span>`;
+        return "VPA enrollment";
       default:
-        return `<span class="tag tag-vpa">${escapeHTML(type || "Event")}</span>`;
+        return type || "Event";
     }
   }
 
   function renderRestocks() {
-    const tbody = document.getElementById("restocks-tbody");
-    if (!tbody) return;
+    const container = document.getElementById("incident-list");
+    if (!container) return;
 
     const sorted = [...state.restocks].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-
-    // Update KPI & retailer last-drop telemetry
-    const realDrops = sorted.filter((r) => r.event_type !== "vpa_enrollment");
-    const lastDrop = realDrops[0];
-    const lastBB = sorted.find((r) => /best buy/i.test(r.retailer) && r.event_type !== "vpa_enrollment");
-    const lastNV = sorted.find((r) => /nvidia/i.test(r.retailer) && r.event_type !== "vpa_enrollment");
-
-    const refDate = state.lastCheck?.last_checked ? new Date(state.lastCheck.last_checked) : new Date();
-
-    if (lastDrop) {
-      const days = daysBetween(lastDrop.date, refDate);
-      const kpiDays = document.getElementById("kpi-days-since");
-      const kpiDaysSub = document.getElementById("kpi-days-sub");
-      if (kpiDays && days !== null) kpiDays.textContent = `${days}d`;
-      if (kpiDaysSub) kpiDaysSub.textContent = `Last: ${lastDrop.date} (${lastDrop.retailer})`;
-    }
-
-    const uniqueDates = new Set(realDrops.map((r) => r.date)).size;
-    const kpiCount = document.getElementById("kpi-drop-count");
-    if (kpiCount) kpiCount.textContent = `${uniqueDates} dates`;
-
-    if (lastBB) {
-      const bbLastEl = document.getElementById("bb-last-drop");
-      if (bbLastEl) bbLastEl.textContent = lastBB.date;
-    }
-    if (lastNV) {
-      const nvLastEl = document.getElementById("nv-last-drop");
-      if (nvLastEl) nvLastEl.textContent = lastNV.end_date ? `${lastNV.date}–${lastNV.end_date.slice(8)}` : lastNV.date;
-    }
-
-    // Apply active filter
     const filtered = sorted.filter((r) => {
       if (state.activeFilter === "bestbuy") return /best buy/i.test(r.retailer);
       if (state.activeFilter === "nvidia") return /nvidia/i.test(r.retailer);
@@ -602,82 +479,131 @@
     });
 
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-dim);text-align:center;padding:24px;">No events match this filter.</td></tr>`;
+      container.innerHTML = `<p style="color:var(--text-muted);margin:12px 0;">No events match this filter.</p>`;
       return;
     }
 
-    tbody.innerHTML = filtered
-      .map((r) => {
-        const dateLabel = r.end_date ? `${r.date} → ${r.end_date}` : r.date;
-        const dayShort = r.weekday ? r.weekday.slice(0, 3) : "";
-        const priceStr = formatUSD(r.price_usd, "$1,999.00");
-        const confClass = r.confidence === "confirmed" ? "tag-confirmed" : "tag-reported";
-        const sourceLink = r.source_url
-          ? `<a class="event-source" href="${escapeHTML(r.source_url)}" target="_blank" rel="noopener noreferrer">Source evidence ↗</a>`
-          : "";
+    // Group by date key (just like a status page incident timeline)
+    const groups = [];
+    const byKey = new Map();
+    filtered.forEach((r) => {
+      const key = r.end_date ? `${r.date}|${r.end_date}` : r.date;
+      if (!byKey.has(key)) {
+        const g = { date: r.date, endDate: r.end_date, items: [] };
+        byKey.set(key, g);
+        groups.push(g);
+      }
+      byKey.get(key).items.push(r);
+    });
+
+    container.innerHTML = groups
+      .map((g) => {
+        const heading = formatLongDate(g.date, g.endDate);
+        const itemsHtml = g.items
+          .map((r) => {
+            const price = formatUSD(r.price_usd, "$1,999.00");
+            const conf = (r.confidence || "reported").toLowerCase();
+            const confClass = conf === "confirmed" ? "pill-confirmed" : "pill-reported";
+            const metaParts = [
+              price,
+              r.availability_duration || null,
+              r.time_pt ? `${r.time_pt} PT` : null,
+            ].filter(Boolean);
+            const src = r.source_url
+              ? `<a href="${escapeHTML(r.source_url)}" target="_blank" rel="noopener noreferrer">Source ↗</a>`
+              : "";
+            return `
+              <div class="incident-item type-${escapeHTML(r.event_type || "other")}">
+                <div class="incident-head">
+                  <span class="incident-title">${escapeHTML(r.retailer)} &mdash; ${escapeHTML(labelForType(r.event_type))}</span>
+                  <span class="incident-badges">
+                    <span class="pill ${confClass}">${escapeHTML(conf)}</span>
+                  </span>
+                </div>
+                <p class="incident-notes">${escapeHTML(r.notes)}</p>
+                <div class="incident-meta">
+                  <span class="tabular">${escapeHTML(metaParts.join(" · "))}</span>
+                  ${src}
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+
         return `
-          <tr>
-            <td class="mono" style="white-space:nowrap;">
-              <div><strong>${escapeHTML(dateLabel)}</strong></div>
-              <div style="font-size:11px;color:var(--text-dim);">${escapeHTML(dayShort)}${r.time_pt ? ` · ${escapeHTML(r.time_pt)} PT` : ""}</div>
-            </td>
-            <td>
-              <div style="font-weight:600;">${escapeHTML(r.retailer)}</div>
-              <div style="margin-top:4px;">${tagForType(r.event_type)}</div>
-            </td>
-            <td class="mono" style="white-space:nowrap;">
-              <div>${escapeHTML(priceStr)}</div>
-              <div style="font-size:11px;color:var(--text-dim);">${escapeHTML(r.availability_duration || "—")}</div>
-            </td>
-            <td class="mono" style="white-space:nowrap;">
-              <span class="${confClass}">${escapeHTML((r.confidence || "reported").toUpperCase())}</span>
-            </td>
-            <td>
-              <div class="event-notes">${escapeHTML(r.notes)}</div>
-              ${sourceLink}
-            </td>
-          </tr>
+          <div class="incident-day">
+            <h3 class="incident-date">${escapeHTML(heading)}</h3>
+            ${itemsHtml}
+          </div>
         `;
       })
       .join("");
   }
 
+  function normalizeStatusPayload(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const bbStatus = typeof raw.best_buy === "string" ? raw.best_buy : raw.best_buy?.status;
+    const nvStatus = typeof raw.nvidia === "string" ? raw.nvidia : raw.nvidia?.status;
+    if (!bbStatus || !nvStatus) return null;
+    return {
+      last_checked: raw.last_checked || raw.checked_at || new Date().toISOString(),
+      best_buy: bbStatus,
+      nvidia: nvStatus,
+      price_best_buy_usd: raw.price_best_buy_usd ?? raw.best_buy?.price_usd ?? 1999.99,
+      price_nvidia_usd: raw.price_nvidia_usd ?? raw.nvidia?.price_usd ?? 1999.0,
+      source: raw.source || (raw.cached ? "railway-live-check (cached)" : "railway-live-check"),
+    };
+  }
+
   async function loadLastCheck(manual = false) {
-    // Try the live Railway API first; fall back to the repo JSON file.
     if (API_ENABLED) {
       try {
-        const data = await fetchJSON(`${API_BASE}/api/status`);
-        if (data && data.best_buy && data.nvidia) {
+        const endpoint = manual ? `${API_BASE}/api/check` : `${API_BASE}/api/status`;
+        const raw = await fetchJSON(endpoint, manual ? 15000 : 8000);
+        const data = normalizeStatusPayload(raw);
+        if (data) {
           renderCheckStatus(data);
-          renderRestocks();
           setApiSource(true);
-          if (manual) showToast("Synced latest status from Railway API");
+          if (manual) {
+            showToast(raw.cached ? "Live check returned (60s cache)" : "Live check completed via Railway API");
+          }
           return;
         }
-        throw new Error("API status missing retailer fields");
+        throw new Error("API response missing retailer fields");
       } catch {
-        // Fall through to the local file below.
+        // If manual /api/check failed, try /api/status before local file
+        if (manual) {
+          try {
+            const rawStatus = await fetchJSON(`${API_BASE}/api/status`, 8000);
+            const statusData = normalizeStatusPayload(rawStatus);
+            if (statusData) {
+              renderCheckStatus(statusData);
+              setApiSource(true);
+              showToast("Synced cached status from Railway API");
+              return;
+            }
+          } catch {
+            // Fall through to local file
+          }
+        }
       }
     }
+
     try {
       const resp = await fetch(`data/last-check.json?t=${Date.now()}`, { cache: "no-store" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       renderCheckStatus(data);
-      renderRestocks();
       if (!state.apiUsed) setApiSource(false);
-      if (manual) showToast("Synced latest status from data/last-check.json");
+      if (manual) showToast("Synced from data/last-check.json");
     } catch {
       if (!state.lastCheck) renderCheckStatus(FALLBACK_CHECK);
       if (!state.apiUsed) setApiSource(false);
-      if (manual) showToast("Using cached status (could not fetch JSON)");
+      if (manual) showToast("Using cached status");
     }
   }
 
   async function loadDatasets() {
-    // Try the live Railway API first; fall back to the repo CSVs.
-    // API rows are normalised to strings (see apiRows) so the existing
-    // renderers, which expect CSV-parsed string values, work unchanged.
     if (API_ENABLED) {
       try {
         const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
@@ -706,7 +632,7 @@
           const rows = apiRows(dailyRes.value);
           if (rows.length) {
             state.daily = rows;
-            renderHeatmap(rows);
+            renderDailyStrips(rows);
             usedApi = true;
           }
         }
@@ -715,9 +641,10 @@
           return;
         }
       } catch {
-        // Fall through to the local CSVs below.
+        // Fall through to local CSVs
       }
     }
+
     try {
       const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
         fetch(`data/rtx-5090-fe-restocks.csv?t=${Date.now()}`, { cache: "no-store" }),
@@ -743,7 +670,7 @@
         const parsed = parseCSV(await dailyRes.value.text());
         if (parsed.length) {
           state.daily = parsed;
-          renderHeatmap(parsed);
+          renderDailyStrips(parsed);
         }
       }
     } catch {
@@ -752,89 +679,47 @@
   }
 
   function wireControls() {
-    const refreshBtn = document.getElementById("btn-refresh");
-    if (refreshBtn) {
-      refreshBtn.addEventListener("click", () => {
-        state.pollRemainingSec = state.pollIntervalSec;
-        loadLastCheck(true);
-      });
-    }
-
-    const soundBtn = document.getElementById("btn-sound");
-    if (soundBtn) {
-      soundBtn.addEventListener("click", () => {
-        state.soundEnabled = !state.soundEnabled;
-        soundBtn.setAttribute("aria-pressed", String(state.soundEnabled));
-        soundBtn.textContent = state.soundEnabled ? "🔔 Sound On" : "🔕 Sound Off";
-        if (state.soundEnabled) {
-          playAlertTone(false);
-          showToast("Sound alerts armed — will chime on IN STOCK");
-        } else {
-          showToast("Sound alerts muted");
+    const checkBtn = document.getElementById("btn-check");
+    if (checkBtn) {
+      checkBtn.addEventListener("click", async () => {
+        checkBtn.disabled = true;
+        const orig = checkBtn.textContent;
+        checkBtn.textContent = "Checking…";
+        try {
+          await loadLastCheck(true);
+        } finally {
+          checkBtn.disabled = false;
+          checkBtn.textContent = orig;
         }
       });
     }
 
-    const notifyBtn = document.getElementById("btn-notify");
-    if (notifyBtn) {
-      notifyBtn.addEventListener("click", async () => {
-        if (!("Notification" in window)) {
-          showToast("Browser notifications not supported here");
-          return;
-        }
-        if (state.notifyEnabled) {
-          state.notifyEnabled = false;
-          notifyBtn.setAttribute("aria-pressed", "false");
-          notifyBtn.textContent = "Alerts Off";
-          showToast("Browser notifications disabled");
-          return;
-        }
-        const perm = await Notification.requestPermission();
-        if (perm === "granted") {
-          state.notifyEnabled = true;
-          notifyBtn.setAttribute("aria-pressed", "true");
-          notifyBtn.textContent = "Alerts On";
-          showToast("Desktop alerts enabled for IN STOCK drops");
-        } else {
-          showToast("Notification permission denied by browser");
-        }
-      });
-    }
-
-    document.querySelectorAll(".filter-chip").forEach((chip) => {
-      chip.addEventListener("click", () => {
-        state.activeFilter = chip.dataset.filter || "all";
-        document.querySelectorAll(".filter-chip").forEach((c) => c.classList.toggle("active", c === chip));
+    document.querySelectorAll(".filter-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        state.activeFilter = tab.dataset.filter || "all";
+        document.querySelectorAll(".filter-tab").forEach((t) => t.classList.toggle("active", t === tab));
         renderRestocks();
       });
     });
   }
 
-  function buildFallbackForecast() {
-    const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const probByDay = { 0: 0.0103, 1: 0, 2: 0, 3: 0.0104, 4: 0.0309, 5: 0.0103, 6: 0.0103 };
-    const start = new Date("2026-12-08T12:00:00Z");
-    return Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(start.getTime() + i * 86_400_000);
-      const dow = d.getUTCDay();
-      return {
-        date: d.toISOString().slice(0, 10),
-        weekday: weekdayNames[dow],
-        timesfm_daily_prob: "0.0000",
-        baseline_daily_prob: probByDay[dow].toFixed(4),
-      };
-    });
-  }
-
   document.addEventListener("DOMContentLoaded", () => {
     wireControls();
-    renderWeekdayBars();
-    renderForecastChart(buildFallbackForecast());
     renderCheckStatus(FALLBACK_CHECK);
+    renderDailyStrips(buildFallbackDaily());
+    renderForecastChart(buildFallbackForecast());
     renderRestocks();
     loadLastCheck(false);
     loadDatasets();
-    updateCountdowns();
-    setInterval(updateCountdowns, 1000);
+    setInterval(() => {
+      loadLastCheck(false);
+    }, 60_000);
+    setInterval(() => {
+      if (state.lastCheck?.last_checked) {
+        const ts = formatTimestamp(state.lastCheck.last_checked);
+        const relEl = document.getElementById("last-checked-rel");
+        if (relEl) relEl.textContent = ts.relative;
+      }
+    }, 15_000);
   });
 })();
