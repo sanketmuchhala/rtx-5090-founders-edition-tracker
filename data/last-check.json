@@ -1,8 +1,8 @@
 {
-  "last_checked": "2026-12-07T11:50:00-07:00",
-  "best_buy": "sold_out",
-  "nvidia": "sold_out",
+  "last_checked": "2026-12-08T06:16:22.855549+00:00",
+  "source": "github-action",
+  "best_buy": "unknown",
+  "nvidia": "in_stock",
   "price_best_buy_usd": 1999.99,
-  "price_nvidia_usd": 1999.0,
-  "source": "connector-write-test"
+  "price_nvidia_usd": 1999.0
 }
