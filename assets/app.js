@@ -385,7 +385,13 @@
       const observation = detail?.status_label || (data[key] === "unknown" ? "No recent retailer response" : "Status reported");
       const checked = detail?.checked_at ? formatTimestamp(detail.checked_at).exact : "Check time unavailable";
       const price = data[`price_${key}_usd`] == null ? "Target price shown on product page" : formatUSD(data[`price_${key}_usd`]);
-      return `<div class="retailer-detail-row"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(data[key].replace("_", " "))}</span><span>${escapeHTML(price)}</span><span>${escapeHTML(observation)} · ${escapeHTML(checked)}</span></div>`;
+      const links = {best_buy: "https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151", nvidia: "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/", newegg: "https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4", walmart: "https://www.walmart.com/ip/15176552726"};
+      return `<article class="retailer-detail-row">
+        <div class="retailer-main"><strong>${escapeHTML(name)}</strong><a href="${links[key]}" target="_blank" rel="noopener noreferrer">Open listing ↗</a></div>
+        <span class="retailer-badge ${escapeHTML(data[key])}">${escapeHTML(data[key].replace("_", " "))}</span>
+        <span class="retailer-price">${escapeHTML(price)}</span>
+        <div class="retailer-observation"><span>${escapeHTML(observation)}</span><time>${escapeHTML(checked)}</time></div>
+      </article>`;
     }).join("");
     const ts = formatTimestamp(data.last_checked);
     const checkedEl = document.getElementById("last-checked");
