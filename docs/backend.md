@@ -11,7 +11,7 @@ static or scheduled, not a running server.
 |---|---|---|
 | FastAPI backend (`api/app.py`) | Railway, auto-deploys on push to `main` | Serves status / restocks / forecast / daily series; live `/api/check`; baseline forecast refresh |
 | Static site (`index.html`) | GitHub Pages | The public tracker page; fetches this API first (`assets/app.js`), falls back to `data/last-check.json` in the repo |
-| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Fetches both retailer pages, updates `data/last-check.json`, opens an issue on a detected restock |
+| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Checks both retailer offers, updates `data/last-check.json`, opens an issue on a detected restock |
 | TimesFM forecast (`data/timesfm-forecast.csv`) | One-off run on a dev machine | TimesFM 2.5 output, frozen in the repo. **Not** re-run live — see below |
 
 ## Frontend wiring — how GitHub Pages connects to Railway
@@ -22,18 +22,18 @@ whole connection; there is no server-side rendering and no build step.
 
 - `assets/app.js` sets `API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app"`
   and `API_ENABLED = true`, then on every load / 60-second poll:
-  - `GET ${API_BASE}/api/status` first (8s timeout via `AbortController`),
-    falling back to `data/last-check.json`, then to the in-page
-    `FALLBACK_CHECK`, if the API fails, times out, or returns non-200.
+  - `GET ${API_BASE}/api/check` reads the retailer observations. A timeout
+    falls back to the scheduled API snapshot, then the repository snapshot.
+    Only a live verified SKU and exact USD price can enable the in-stock badge.
+    It expires two minutes after the check began.
   - `GET ${API_BASE}/api/restocks`, `/api/forecast`, `/api/daily?limit=677`
     first, falling back to the local CSV fetches. API rows are normalised
     to strings (`apiRows`) because the API coerces numbers (`event_flag`
     1, `bestbuy_in_stock` 0) while the renderers do strict string
     comparisons (`r.event_flag === "1"`); without that the heatmap and
     restock table would silently break.
-  - The `#api-source` element next to "Last Checked" shows
-    "Live via Railway API" when the API answers, or
-    "Local data (API unreachable)" when it falls back.
+  - The status banner labels the source of the stock observation independently
+    of the forecast, history and daily series.
 - CORS on the API allows `https://sanketmuchhala.github.io` (plus
   localhost), so the browser is permitted to call it cross-origin.
 - **Do NOT use the `.railway.internal` address in the browser.**
@@ -44,7 +44,7 @@ whole connection; there is no server-side rendering and no build step.
   would fail and the page would silently fall back to local data. Only
   the public `*.up.railway.app` domain works from the browser.
 - If Railway is down, the page still works from the repo files; it just
-  shows "Local data (API unreachable)" instead of live data.
+  labels the saved repository snapshot.
 
 ## Endpoints
 
@@ -58,7 +58,7 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
-| `/api/check` | GET | Live fetch of the Best Buy SKU 6614151 page and the NVIDIA Marketplace page (10s timeout each, browser User-Agent). Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
+| `/api/check` | GET | Checks the Best Buy offer and purchase control for SKU 6614151 and the NVIDIA US FE inventory service for NVGFT590. Positive results require two reads at exact MSRP. Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
 | `/api/forecast/refresh` | POST | Recomputes **forecast-v3** (pure Python: Beta-smoothed weekday rate over a trailing 90-day window x holiday factor, on the online series, from the daily CSV, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, top 3 action windows, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the v1/v2/v3 backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
 | `/api/forecast/evaluate` | GET | Walk-forward backtest, **v1 vs v2 vs v3**, against the 677-day daily series (pure Python, no ML download), on both the all-64-event and online-only targets. See "Forecast evaluation" below. |
 | `/api/partner` | GET | `data/partner-availability.csv` as a JSON list — partner-card availability, a separate series. Tested as a predictor and rejected (see `docs/forecast.md`). |

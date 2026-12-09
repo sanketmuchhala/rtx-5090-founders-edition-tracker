@@ -100,13 +100,16 @@ never buys, never checks out, never touches payment. See `docs/auto-buy.md`.
 ## How the live check works
 
 `.github/workflows/check-stock.yml` runs `scripts/check_stock.py` every
-15 minutes. It fetches both product pages, looks for "Sold Out" vs
-"Add to Cart" at $1,999 / $1,999.99, and updates `data/last-check.json`.
-If a page shows in stock at MSRP and that date is not already in the restock
-CSV, it appends a row (confidence=`reported`, source=`github-action`) and
-opens a GitHub Issue titled `RESTOCK DETECTED: RTX 5090 FE at <retailer> $1,999`.
-If a check is blocked or inconclusive it records `unknown` — it never records
-a false restock and never opens an issue on a guess.
+15 minutes. The workflow and Railway use the same validator. NVIDIA must return
+an active US inventory record for NVGFT590 at $1,999 with a first-party purchase
+link. Best Buy must show its own new, in-stock USD offer for SKU 6614151 at
+$1,999.99 and an enabled purchase button for that SKU. A second fetch must
+confirm a positive. Missing evidence yields `unknown`.
+
+The workflow saves the observations in `data/last-check.json` and uses fresh
+evidence to log and alert on the first verified observation per retailer per UTC
+day. The dashboard polls Railway's live check. A positive expires after two
+minutes. Forecast probabilities appear only in the watch-window section.
 
 ## Backend (Railway)
 

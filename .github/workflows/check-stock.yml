@@ -26,6 +26,7 @@ jobs:
           python3 - <<'PY'
           import csv, datetime, json, os
           from pathlib import Path
+          from api.stock import verified_snapshot
           last = json.loads(Path("data/last-check.json").read_text())
           today = datetime.date.today().isoformat()
           rows = list(csv.DictReader(open("data/rtx-5090-fe-restocks.csv")))
@@ -35,7 +36,7 @@ jobs:
               ("best_buy", "Best Buy", "1999.99"),
               ("nvidia", "NVIDIA Marketplace", "1999.0"),
           ]:
-              if last.get(key) == "in_stock" and (today, retailer) not in seen:
+              if verified_snapshot(last, key) and (today, retailer) not in seen:
                   found.append({"retailer": retailer, "price_usd": price})
           if found:
               # Append one row per newly in-stock retailer.
@@ -49,7 +50,7 @@ jobs:
                           "detected by automated check", "unknown",
                           "https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/actions",
                           "tracker_report", "reported", "restock",
-                          "Automated check found Add to Cart at MSRP; verify on the retailer page before treating as confirmed.",
+                          "First-party SKU and US MSRP confirmed on two retailer reads.",
                       ])
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"found={json.dumps(found)}\n")
@@ -74,6 +75,6 @@ jobs:
               r = item['retailer']; p = item['price_usd']
               subprocess.run(['gh', 'issue', 'create',
                   '--title', f'RESTOCK DETECTED: RTX 5090 FE at {r} \${p}',
-                  '--body', f'Automated check found the RTX 5090 Founders Edition in stock (Add to Cart) at {r} for \${p} on the retailer page.\n\nVerify on the retailer page before buying — this is a tracker report, not a confirmed purchase.\n\nBest Buy: https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151\nNVIDIA: https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/'],
+                  '--body', f'Automated check found the RTX 5090 Founders Edition in stock on two retailer checks at {r} for \${p} on the retailer page.\n\nVerify on the retailer page before buying — this is a tracker report, not a confirmed purchase.\n\nBest Buy: https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151\nNVIDIA: https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/'],
                   check=True)
           "

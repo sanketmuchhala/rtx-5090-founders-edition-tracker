@@ -4,19 +4,9 @@
   const API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
   const API_ENABLED = true;
 
-  const FALLBACK_CHECK = {
-    last_checked: "2026-12-07T11:50:00-07:00",
-    best_buy: "sold_out",
-    nvidia: "sold_out",
-    price_best_buy_usd: 1999.99,
-    price_nvidia_usd: 1999.0,
-    source: "github-action",
-  };
+  const EMPTY_CHECK = {last_checked: null, best_buy: "unknown", nvidia: "unknown"};
+  const MAX_AGE_MS = 120_000;
 
-  // Fallback restock list, used only when neither the Railway API nor the
-  // repo CSVs load. Kept in sync with data/rtx-5090-fe-restocks.csv
-  // (Dec 7, 2026 validation: 14 rows; the Sep 16, 2026 Monity claim was
-  // downgraded to excluded — it is NOT in this list).
   const FALLBACK_RESTOCKS = [
     {
       event_id: "E12-NV",
@@ -195,7 +185,7 @@
     forecast: [],
     daily: [],
     activeFilter: "all",
-    apiUsed: false,
+    checking: false,
   };
 
   async function fetchJSON(url, timeoutMs = 8000) {
@@ -347,10 +337,9 @@
     showToast._t = setTimeout(() => el.classList.remove("show"), 2500);
   }
 
-  function setApiSource(viaApi) {
-    state.apiUsed = viaApi;
+  function setApiSource(label, viaApi) {
     const el = document.getElementById("api-source");
-    if (el) el.textContent = viaApi ? "Live via Railway API" : "Local data (API unreachable)";
+    if (el) el.textContent = label;
     const statusEl = document.getElementById("monitor-status");
     if (statusEl) {
       statusEl.textContent = viaApi ? "Operational" : "Static Fallback";
@@ -361,7 +350,7 @@
   function applyRetailerStatus(prefix, status, priceVal, fallbackPrice) {
     const statusEl = document.getElementById(`${prefix}-status`);
     const priceEl = document.getElementById(`${prefix}-price`);
-    if (priceEl) priceEl.textContent = formatUSD(priceVal, fallbackPrice);
+    if (priceEl) priceEl.textContent = priceVal == null ? `MSRP ${fallbackPrice}` : formatUSD(priceVal, fallbackPrice);
     if (!statusEl) return;
 
     if (status === "in_stock") {
@@ -402,12 +391,12 @@
           data.nvidia === "in_stock" ? "NVIDIA Marketplace ($1,999.00)" : null,
         ].filter(Boolean).join(" & ");
         titleEl.textContent = `In Stock at MSRP — ${where}`;
-        subEl.textContent = "Add to Cart detected at MSRP. Verify availability directly on the retailer page.";
+        subEl.textContent = "The retailer confirmed the Founders Edition offer and price on two checks.";
         document.title = "In Stock — RTX 5090 FE Status";
       } else if (anyUnknown) {
         banner.classList.add("state-unknown");
-        titleEl.textContent = "Status Partially Unconfirmed";
-        subEl.textContent = "One or more retailer pages returned an ambiguous or blocked response. No restock recorded.";
+        titleEl.textContent = "Availability unconfirmed";
+        subEl.textContent = "A current retailer offer could not be verified. See the forecast below for estimated watch windows.";
         document.title = "RTX 5090 Founders Edition Status";
       } else {
         banner.classList.add("state-soldout");
@@ -517,7 +506,18 @@
     // tie-break (first Thursday), not a probability peak.
     const probOf = (r) => Number(r.v3_daily_prob ?? r.baseline_daily_prob) || 0;
     const maxP = Math.max(...rows.map(probOf), 0.01);
-    const firstThu = rows.findIndex((r) => r.weekday === "Thursday");
+    const todayPT = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const upcoming = rows.filter((r) => r.date >= todayPT);
+    const peak = Math.max(...upcoming.map(probOf));
+    const best = upcoming.find((r) => probOf(r) === peak && r.weekday === "Thursday")
+      || upcoming.find((r) => probOf(r) === peak);
+    const selected = rows.indexOf(best);
+    const windowEl = document.querySelector(".forecast-window");
+    if (windowEl) windowEl.textContent = best
+      ? `Estimated watch window · ${best.weekday}, ${best.date}, 08:30–09:15 PT · ${(peak * 100).toFixed(2)}% for the day (low confidence)`
+      : "No upcoming dates in this forecast.";
     if (startEl) startEl.textContent = rows[0].date;
     if (midEl) midEl.textContent = rows[Math.floor(rows.length / 2)].date;
     if (endEl) endEl.textContent = rows[rows.length - 1].date;
@@ -527,7 +527,7 @@
       if (!r || !readoutEl) return;
       const v3Pct = (probOf(r) * 100).toFixed(2);
       const tfmPct = (Number(r.timesfm_daily_prob) * 100).toFixed(2);
-      const isPeak = idx === firstThu;
+      const isPeak = idx === selected;
       readoutEl.innerHTML = `
         <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong>${isPeak ? " &middot; Top window (tied)" : ""}</span>
         <span>v3: <strong>${v3Pct}%</strong> &middot; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
@@ -541,7 +541,7 @@
       .map((r, i) => {
         const p = probOf(r);
         const height = p > 0 ? Math.max(14, Math.round((p / maxP) * 90)) : 2;
-        const cls = i === firstThu ? "is-peak" : p === 0 ? "is-zero" : "";
+        const cls = i === selected ? "is-peak" : p === 0 ? "is-zero" : "";
         return `
           <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
                aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% v3 probability">
@@ -559,7 +559,7 @@
     });
 
     // Default highlight: first Thursday (top window by tie-break)
-    selectDay(firstThu >= 0 ? firstThu : 0);
+    selectDay(selected >= 0 ? selected : 0);
   }
 
   function labelForType(type) {
@@ -653,66 +653,68 @@
       .join("");
   }
 
-  function normalizeStatusPayload(raw) {
-    if (!raw || typeof raw !== "object") return null;
-    const bbStatus = typeof raw.best_buy === "string" ? raw.best_buy : raw.best_buy?.status;
-    const nvStatus = typeof raw.nvidia === "string" ? raw.nvidia : raw.nvidia?.status;
-    if (!bbStatus || !nvStatus) return null;
-    return {
-      last_checked: raw.last_checked || raw.checked_at || new Date().toISOString(),
-      best_buy: bbStatus,
-      nvidia: nvStatus,
-      price_best_buy_usd: raw.price_best_buy_usd ?? raw.best_buy?.price_usd ?? 1999.99,
-      price_nvidia_usd: raw.price_nvidia_usd ?? raw.nvidia?.price_usd ?? 1999.0,
-      source: raw.source || (raw.cached ? "railway-live-check (cached)" : "railway-live-check"),
-    };
+  function fresh(timestamp) {
+    const age = Date.now() - Date.parse(timestamp);
+    return age >= 0 && age < MAX_AGE_MS;
   }
 
-  async function loadLastCheck(manual = false) {
-    if (API_ENABLED) {
-      try {
-        const endpoint = manual ? `${API_BASE}/api/check` : `${API_BASE}/api/status`;
-        const raw = await fetchJSON(endpoint, manual ? 15000 : 8000);
-        const data = normalizeStatusPayload(raw);
-        if (data) {
-          renderCheckStatus(data);
-          setApiSource(true);
-          if (manual) {
-            showToast(raw.cached ? "Live check returned (60s cache)" : "Live check completed via Railway API");
-          }
-          return;
-        }
-        throw new Error("API response missing retailer fields");
-      } catch {
-        // If manual /api/check failed, try /api/status before local file
-        if (manual) {
-          try {
-            const rawStatus = await fetchJSON(`${API_BASE}/api/status`, 8000);
-            const statusData = normalizeStatusPayload(rawStatus);
-            if (statusData) {
-              renderCheckStatus(statusData);
-              setApiSource(true);
-              showToast("Synced cached status from Railway API");
-              return;
-            }
-          } catch {
-            // Fall through to local file
-          }
-        }
+  function normalizeStatusPayload(raw, live) {
+    const timestamp = live ? raw.checked_at : raw.last_checked;
+    const result = {...EMPTY_CHECK, last_checked: timestamp || null};
+    for (const [key, sku, msrp] of [["best_buy", "6614151", 1999.99], ["nvidia", "NVGFT590", 1999]]) {
+      const item = raw[key];
+      if (!fresh(timestamp)) continue;
+      if ((item?.status ?? item) === "sold_out") result[key] = "sold_out";
+      if (live && item?.status === "in_stock" && item.verified === true &&
+          item.sku === sku && item.currency === "USD" && item.price_usd === msrp) {
+        result[key] = "in_stock";
+        result[`price_${key}_usd`] = item.price_usd;
       }
     }
+    return result;
+  }
 
+  function expireStatus() {
+    const check = state.lastCheck;
+    if (check?.last_checked && !fresh(check.last_checked)) {
+      renderCheckStatus({...EMPTY_CHECK, last_checked: check.last_checked});
+    }
+  }
+
+  let expiryTimer;
+  async function loadLastCheck(manual = false) {
+    if (state.checking) return;
+    state.checking = true;
     try {
-      const resp = await fetch(`data/last-check.json?t=${Date.now()}`, { cache: "no-store" });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      renderCheckStatus(data);
-      if (!state.apiUsed) setApiSource(false);
-      if (manual) showToast("Synced from data/last-check.json");
-    } catch {
-      if (!state.lastCheck) renderCheckStatus(FALLBACK_CHECK);
-      if (!state.apiUsed) setApiSource(false);
-      if (manual) showToast("Using cached status");
+      const sources = [
+        ...(API_ENABLED ? [
+          [`${API_BASE}/api/check`, "Retailer check via Railway", true],
+          [`${API_BASE}/api/status`, "Scheduled snapshot via Railway", false],
+        ] : []),
+        ["data/last-check.json", "Saved repository snapshot", false],
+      ];
+      for (const [url, label, live] of sources) {
+        try {
+          const raw = await fetchJSON(url, live ? 20000 : 8000);
+          if (!raw?.best_buy || !raw.nvidia) continue;
+          const check = normalizeStatusPayload(raw, live);
+          renderCheckStatus(check);
+          clearTimeout(expiryTimer);
+          if (fresh(check.last_checked)) {
+            expiryTimer = setTimeout(expireStatus, Date.parse(check.last_checked) + MAX_AGE_MS - Date.now());
+          }
+          setApiSource(label, url.startsWith(API_BASE));
+          if (manual) showToast(label);
+          return;
+        } catch {
+          // Try the next source. Snapshots cannot verify a live offer.
+        }
+      }
+      renderCheckStatus(EMPTY_CHECK);
+      setApiSource("Retailer check unavailable", false);
+      if (manual) showToast("Could not verify current availability");
+    } finally {
+      state.checking = false;
     }
   }
 
@@ -750,7 +752,6 @@
           }
         }
         if (usedApi) {
-          setApiSource(true);
           return;
         }
       } catch {
@@ -818,11 +819,17 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     wireControls();
-    renderCheckStatus(FALLBACK_CHECK);
+    renderCheckStatus(EMPTY_CHECK);
     renderDailyStrips(buildFallbackDaily());
     renderForecastChart(buildFallbackForecast());
     renderRestocks();
     loadLastCheck(false);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        expireStatus();
+        loadLastCheck(false);
+      }
+    });
     loadDatasets();
     setInterval(() => {
       loadLastCheck(false);

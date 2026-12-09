@@ -1,8 +1,26 @@
 {
-  "last_checked": "2026-12-08T18:55:30.432477+00:00",
-  "source": "github-action",
+  "last_checked": "2026-12-09T00:51:23.409798+00:00",
+  "source": "manual-check",
+  "evidence": {
+    "nvidia": {
+      "status": "unknown",
+      "sku": "NVGFT590",
+      "url": "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/",
+      "price_usd": null,
+      "verified": false,
+      "detail": "Retailer check unavailable (TimeoutError)"
+    },
+    "best_buy": {
+      "status": "unknown",
+      "sku": "6614151",
+      "url": "https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151",
+      "price_usd": null,
+      "verified": false,
+      "detail": "Retailer check unavailable (TimeoutError)"
+    }
+  },
+  "nvidia": "unknown",
+  "price_nvidia_usd": null,
   "best_buy": "unknown",
-  "nvidia": "in_stock",
-  "price_best_buy_usd": 1999.99,
-  "price_nvidia_usd": 1999.0
+  "price_best_buy_usd": null
 }

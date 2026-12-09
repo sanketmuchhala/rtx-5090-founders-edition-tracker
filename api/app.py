@@ -21,30 +21,18 @@ import datetime as dt
 import json
 import math
 import os
-import re
 import time
-import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
+
+from api.stock import URLS, check_all, verified_snapshot
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 MSRP_USD = 1999
-BEST_BUY_URL = (
-    "https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-"
-    "32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151"
-)
-NVIDIA_URL = (
-    "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/"
-    "geforce-rtx-5090-founders-edition/"
-)
-USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
-)
-
 # --- data dir: api/ is one level below the repo root; DATA_DIR overrides ---
 _env_data = os.environ.get("DATA_DIR")
 if _env_data:
@@ -115,6 +103,10 @@ def status():
             "price_nvidia_usd": 1999.0,
             "source": "none",
         }
+    for key in URLS:
+        if data.get(key) == "in_stock" and not verified_snapshot(data, key):
+            data[key] = "unknown"
+            data[f"price_{key}_usd"] = None
     return {**data, "repo": "sanketmuchhala/rtx-5090-founders-edition-tracker"}
 
 
@@ -154,51 +146,19 @@ def daily(limit: int = Query(30, ge=1, le=677)):
     return {"count": len(rows), "returned": len(rows[-limit:]), "rows": rows[-limit:]}
 
 
-def _fetch_status(url, price_patterns):
-    """Fetch one retailer page. Returns sold_out / in_stock / unknown.
-
-    Never a false in-stock: anything blocked, erroring or ambiguous is
-    'unknown', never 'in_stock'.
-    """
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            html = resp.read().decode("utf-8", errors="ignore").lower()
-    except Exception as exc:  # blocked, timeout, DNS, HTTP error, ...
-        return {"status": "unknown", "price_usd": None, "detail": f"fetch failed: {type(exc).__name__}"}
-    price = None
-    for pat in price_patterns:
-        m = re.search(pat, html)
-        if m:
-            price = float(m.group(1).replace(",", ""))
-            break
-    if "add to cart" in html:
-        return {"status": "in_stock", "price_usd": price, "detail": "Add to Cart visible"}
-    if "sold out" in html or "out of stock" in html:
-        return {"status": "sold_out", "price_usd": price, "detail": "Sold Out / Out of Stock visible"}
-    return {"status": "unknown", "price_usd": price, "detail": "no availability indicator found"}
-
-
 _check_cache = {"at": 0.0, "result": None}
+_check_lock = Lock()
 
 
 @app.get("/api/check")
 def live_check():
-    """Live on-demand check of both retailers. Cached 60s. Read-only."""
-    now = time.time()
-    if _check_cache["result"] is not None and now - _check_cache["at"] < 60:
-        return {**_check_cache["result"], "cached": True}
-    bb = _fetch_status(BEST_BUY_URL, [r"\$1,999\.99", r"1999\.99"])
-    nv = _fetch_status(NVIDIA_URL, [r"\$1,999\.00", r"\$1,999(?!\.\d)", r"1999\.00"])
-    result = {
-        "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "best_buy": {**bb, "url": BEST_BUY_URL},
-        "nvidia": {**nv, "url": NVIDIA_URL},
-        "cached": False,
-    }
-    _check_cache["at"] = now
-    _check_cache["result"] = result
-    return result
+    """Share a retailer observation for up to 60 seconds without renewing its timestamp."""
+    with _check_lock:
+        if _check_cache["result"] is not None and time.monotonic() - _check_cache["at"] < 60:
+            return {**_check_cache["result"], "cached": True}
+        result = check_all()
+        _check_cache.update(at=time.monotonic(), result=result)
+        return {**result, "cached": False}
 
 
 def _wilson_ci(events, total, z=1.96):

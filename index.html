@@ -25,11 +25,11 @@
 
     <main>
       <!-- Overall Status Banner -->
-      <section id="global-banner" class="status-banner state-soldout" aria-live="polite">
+      <section id="global-banner" class="status-banner state-unknown" aria-live="polite">
         <div class="banner-left">
           <span class="status-dot" aria-hidden="true"></span>
           <div>
-            <h2 id="banner-title" class="banner-title">All Official Retailers Sold Out</h2>
+            <h2 id="banner-title" class="banner-title">Checking retailer availability</h2>
             <p id="banner-sub" class="banner-sub">Monitoring Best Buy (SKU 6614151) and NVIDIA Marketplace at $1,999 MSRP every 15 minutes.</p>
           </div>
         </div>
@@ -54,7 +54,7 @@
                 <span class="component-name">Best Buy</span>
                 <span class="component-detail"><span id="bb-price">$1,999.99</span> &middot; SKU 6614151 &middot; <a href="https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
               </div>
-              <span id="bb-status" class="component-status status-soldout">Sold Out</span>
+              <span id="bb-status" class="component-status status-unknown">Unknown</span>
             </div>
             <div id="bb-strip" class="uptime-strip" role="group" aria-label="Best Buy 90-day availability"></div>
             <div class="uptime-axis">
@@ -74,7 +74,7 @@
                 <span class="component-name">NVIDIA Marketplace</span>
                 <span class="component-detail"><span id="nv-price">$1,999.00</span> &middot; Fulfilled by NVIDIA &middot; <a href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
               </div>
-              <span id="nv-status" class="component-status status-soldout">Sold Out</span>
+              <span id="nv-status" class="component-status status-unknown">Unknown</span>
             </div>
             <div id="nv-strip" class="uptime-strip" role="group" aria-label="NVIDIA Marketplace 90-day availability"></div>
             <div class="uptime-axis">
@@ -113,7 +113,7 @@
 
         <div class="card forecast-card">
           <div class="forecast-summary">
-            <span class="forecast-window">Next peak window: <strong>Thu Dec 10, 08:30–09:15 PT</strong> (0.8% forecast-v3, low confidence)</span>
+            <span class="forecast-window">Estimated watch window: <strong>Thu Dec 10, 08:30–09:15 PT</strong> (0.8% forecast-v3, low confidence)</span>
             <span class="forecast-note-inline">~0.23 expected days in 30d (v3, online, lower bound)</span>
           </div>
 
@@ -195,6 +195,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=20261207-status2"></script>
+  <script src="assets/app.js?v=verified-stock-1"></script>
 </body>
 </html>
