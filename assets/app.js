@@ -207,6 +207,12 @@
     }
   }
 
+  async function keepLoadingVisible(element, startedAt) {
+    if (!element?.classList.contains("is-loading")) return;
+    const remaining = 650 - (performance.now() - startedAt);
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+  }
+
   function apiRows(payload) {
     const rows = Array.isArray(payload) ? payload : payload?.rows || payload?.items || [];
     if (!Array.isArray(rows)) return [];
@@ -736,6 +742,7 @@
   async function loadLastCheck(manual = false) {
     if (state.checking) return;
     state.checking = true;
+    const startedAt = performance.now();
     const detailList = document.getElementById("retailer-details");
     if (manual && detailList) detailList.classList.add("is-refreshing");
     const banner = document.getElementById("global-banner");
@@ -753,6 +760,7 @@
           const raw = await fetchJSON(url, live ? 20000 : 8000);
           if (!raw?.best_buy || !raw.nvidia) continue;
           const check = normalizeStatusPayload(raw, live);
+          await keepLoadingVisible(detailList, startedAt);
           renderCheckStatus(check);
           clearTimeout(expiryTimer);
           if (fresh(check.last_checked)) {
@@ -765,6 +773,7 @@
           // Try the next source. Snapshots cannot verify a live offer.
         }
       }
+      await keepLoadingVisible(detailList, startedAt);
       renderCheckStatus(EMPTY_CHECK);
       setApiSource("Retailer check unavailable", false);
       if (manual) showToast("Could not verify current availability");
@@ -776,6 +785,8 @@
   }
 
   async function loadDatasets() {
+    const startedAt = performance.now();
+    const forecastBars = document.getElementById("forecast-bars");
     let gotRestocks = false;
     let gotForecast = false;
     let gotDaily = false;
@@ -797,6 +808,7 @@
         const rows = apiRows(forecastRes.value);
         if (rows.length) {
           state.forecast = rows;
+          await keepLoadingVisible(forecastBars, startedAt);
           renderForecastChart(rows);
           gotForecast = true;
         }
@@ -831,6 +843,7 @@
           const parsed = parseCSV(await forecastRes.value.text());
           if (parsed.length) {
             state.forecast = parsed;
+            await keepLoadingVisible(forecastBars, startedAt);
             renderForecastChart(parsed);
             gotForecast = true;
           }
@@ -850,7 +863,10 @@
     }
 
     renderRestocks();
-    if (!gotForecast) renderForecastChart(buildFallbackForecast());
+    if (!gotForecast) {
+      await keepLoadingVisible(forecastBars, startedAt);
+      renderForecastChart(buildFallbackForecast());
+    }
     if (!gotDaily) renderDailyStrips(buildFallbackDaily());
   }
 
