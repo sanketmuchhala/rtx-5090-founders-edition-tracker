@@ -25,7 +25,7 @@ Prices are before applicable sales tax.
 | `data/rtx-5090-fe-daily-availability.csv` | Daily series, 2025-01-30 → 2026-12-07 (677 rows) |
 | `data/rtx-5090-fe-restocks-excluded.csv` | Things deliberately left out, with reasons |
 | `data/timesfm-forecast.csv` | 30-day forecast table (Dec 8, 2026 – Jan 6, 2027) |
-| `data/last-check.json` | Latest automated stock check (updated by GitHub Actions) |
+| `data/last-check.json` | Last availability-state snapshot; updated on a state/price change, not every polling cycle |
 | `docs/dataset.md` | Sources, methods, what is confirmed vs unknown, traps found |
 | `docs/forecast.md` | TimesFM forecast, baseline comparison, limitations |
 | `docs/auto-buy.md` | How auto-buy connects (tracker only — buying is separate) |
@@ -38,6 +38,9 @@ Prices are before applicable sales tax.
 | `requirements.txt` | Backend deps: fastapi + uvicorn only |
 | `railway.json` | Railway deploy config (Nixpacks, uvicorn start command, healthcheck) |
 | `docs/backend.md` | Backend architecture, endpoints, deploy + local test instructions |
+| `monitor.html` | Railway runtime counters and GitHub check workflow history |
+| `how-it-works.html` | Public explanation of scheduling, overlap reuse, fallback, and validation |
+| `docs/check-scheduling.md` | Scheduling and monitor reference |
 
 ## Restock history — the honest version
 
@@ -95,8 +98,15 @@ never buys, never checks out, never touches payment. See `docs/auto-buy.md`.
 
 ## How the live check works
 
-`.github/workflows/check-stock.yml` runs `scripts/check_stock.py` every
-15 minutes. The workflow and Railway use the same validator. NVIDIA must return
+Railway's FastAPI process checks on a five-minute cadence. GitHub Actions runs
+every 15 minutes at :07/:22/:37/:52 UTC and requests the recent result from the
+shared Railway API. A result younger than 285 seconds is reused without
+fetching retailer pages again. If stale, Railway performs a coordinated check.
+If Railway is unreachable, Actions runs the same validator locally. The
+[monitor page](monitor.html) shows Railway runtime counters and GitHub workflow
+runs; [how it works](how-it-works.html) explains the handoff.
+
+The checker and Railway use the same validator. NVIDIA must return
 an active US inventory record for NVGFT590 at $1,999 with a first-party purchase
 link. Best Buy must show its own new, in-stock USD offer for SKU 6614151 at
 $1,999.99 and an enabled purchase button for that SKU. A second fetch must
@@ -110,8 +120,9 @@ tax at checkout. Missing evidence yields `unknown`.
 
 The workflow saves the observations in `data/last-check.json` and uses fresh
 evidence to log and alert on the first verified observation per retailer per UTC
-day. The dashboard polls Railway's live check. A positive expires after two
-minutes. Forecast probabilities appear only in the watch-window section.
+day. The dashboard polls Railway's coordinated check. A positive status on the
+site expires after six minutes; the scheduler targets five minutes. Forecast
+probabilities appear only in the watch-window section.
 
 ## Backend (Railway)
 
@@ -124,7 +135,7 @@ full API reference.
   unreachable; see `docs/backend.md`.
 - Endpoints: `GET /` (health), `GET /api/status`, `GET /api/restocks`,
   `GET /api/forecast`, `GET /api/daily?limit=30`,
-  `GET /api/check` (live on-demand retailer check, cached 60s),
+  `GET /api/check` (shared live check, reuses results up to 285s; `force=true` bypasses the cache),
   `POST /api/forecast/refresh` (weekday-baseline recompute only, with
   confidence intervals, labelled a lower bound, not a schedule),
   `GET /api/forecast/evaluate` (walk-forward backtest — the baseline

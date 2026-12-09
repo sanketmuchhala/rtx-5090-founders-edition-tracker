@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=timesfm-wave-2">
+  <link rel="stylesheet" href="assets/styles.css?v=check-orchestration-1">
 </head>
 <body>
   <div class="page">
@@ -18,7 +18,7 @@
         <p class="site-subtitle">New 32 GB Founders Edition &middot; $1,999 or $1,999.99 before applicable sales tax &middot; Sold directly by the retailer</p>
       </div>
       <div class="header-actions">
-        <button id="btn-check" class="btn" type="button" title="Run a live check via Railway API (cached 60s)">Check now</button>
+          <button id="btn-check" class="btn" type="button" title="Request a fresh retailer check through Railway">Check now</button>
         <a class="btn btn-quiet" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
     </header>
@@ -59,7 +59,7 @@
           <div class="component-row-compact">
             <div class="component-name-group">
               <span class="component-name">Stock Monitor &amp; Railway API</span>
-              <span class="component-detail">GitHub Actions (every 15m) + FastAPI live checker</span>
+            <span class="component-detail">Railway every 5m · GitHub every 15m, reusing recent checks</span>
             </div>
             <span id="monitor-status" class="component-status status-muted">Checking…</span>
           </div>
@@ -174,6 +174,8 @@
     <footer class="site-footer">
       <span>No affiliation with NVIDIA or Best Buy. Verify price and seller on the retailer page before buying.</span>
       <div class="footer-links">
+        <a href="monitor.html">Monitor</a>
+        <a href="how-it-works.html">How it works</a>
         <a href="docs/dataset.md">Dataset</a>
         <a href="docs/forecast.md">Forecast</a>
         <a href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/actions" target="_blank" rel="noopener noreferrer">Actions</a>
@@ -183,6 +185,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=timesfm-wave-2"></script>
+  <script src="assets/app.js?v=check-orchestration-1"></script>
 </body>
 </html>

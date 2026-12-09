@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+data/current-check.json
+data/last-check.json.tmp

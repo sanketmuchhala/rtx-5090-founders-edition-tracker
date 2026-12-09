@@ -21,7 +21,7 @@ Owner's personal agent (Lux) ──► checks retailer pages directly
 
 | | Repo / GitHub Action |
 |---|---|
-| Checks stock every 15 min | Yes (`scripts/check_stock.py`) |
+| Requests a coordinated check every 15 min | Yes (`scripts/check_stock.py`; Railway checks every 5 min) |
 | Appends verified restock rows + opens a restock Issue | Yes |
 | Buys anything | **No — never** |
 | Checks out / touches payment | **No — never** |

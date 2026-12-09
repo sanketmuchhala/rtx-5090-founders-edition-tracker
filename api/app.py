@@ -1,7 +1,8 @@
 """RTX 5090 Founders Edition tracker — Railway FastAPI backend.
 
 Serves the repo's data (restock history, TimesFM forecast, daily series,
-latest stock check) and can do a live on-demand stock check.
+latest stock check) and coordinates the five-minute Railway checker with
+GitHub Actions and website requests.
 
 Data parsing is stdlib csv/json only — no pandas, no torch, no timesfm
 import at startup. TimesFM is heavy (200M weights, torch) and is NOT a
@@ -21,7 +22,9 @@ import datetime as dt
 import json
 import math
 import os
+import threading
 import time
+from collections import Counter, deque
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -148,26 +151,102 @@ def daily(limit: int = Query(30, ge=1, le=677)):
     return {"count": len(rows), "returned": len(rows[-limit:]), "rows": rows[-limit:]}
 
 
-_check_cache = {"at": 0.0, "result": None}
+_check_cache = {"at": 0.0, "result": None, "source": None}
 _check_lock = Lock()
+CHECK_INTERVAL_SECONDS = 300
+CHECK_CACHE_SECONDS = 285
+_started_at = dt.datetime.now(dt.timezone.utc).isoformat()
+_ops_lock = Lock()
+_ops_events = deque(maxlen=250)
+_ops_checks = Counter()
+_ops_requests = Counter()
+_ops_reused = Counter()
+
+
+def _write_snapshot(result, source):
+    snapshot = {"last_checked": result["checked_at"], "source": source, "evidence": {}}
+    for key in URLS:
+        item = result[key]
+        snapshot[key] = item["status"]
+        snapshot[f"price_{key}_usd"] = item["price_usd"]
+        snapshot["evidence"][key] = item
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temp_path = DATA_DIR / "last-check.json.tmp"
+    temp_path.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    temp_path.replace(DATA_DIR / "last-check.json")
+
+
+def _record_activity(source, checked, result=None):
+    event = {"at": dt.datetime.now(dt.timezone.utc).isoformat(), "source": source,
+             "action": "checked" if checked else "reused_recent_check"}
+    if result:
+        event["checked_at"] = result.get("checked_at")
+        event["statuses"] = {key: result.get(key, {}).get("status", "unknown") for key in URLS}
+    with _ops_lock:
+        _ops_requests[source] += 1
+        if checked:
+            _ops_checks[source] += 1
+        else:
+            _ops_reused[source] += 1
+        _ops_events.appendleft(event)
+
+
+def _check_is_fresh():
+    result = _check_cache["result"]
+    return result is not None and time.monotonic() - _check_cache["at"] < CHECK_CACHE_SECONDS
+
+
+def coordinated_check(source="website", force=False):
+    """One process-wide check path shared by Railway, GitHub, and the site."""
+    with _check_lock:
+        if not force and _check_is_fresh():
+            result = _check_cache["result"]
+            _record_activity(source, False, result)
+            return {**result, "cached": True, "check_source": _check_cache["source"]}
+        result = check_all()
+        _check_cache.update(at=time.monotonic(), result=result, source=source)
+        _write_snapshot(result, source)
+        _record_activity(source, True, result)
+        return {**result, "cached": False, "check_source": source}
+
+
+def _railway_scheduler():
+    # Check once at process start, then every five minutes. GitHub calls the
+    # same coordinated endpoint, so an overlapping run reuses this result.
+    next_run = time.monotonic()
+    while True:
+        try:
+            coordinated_check("railway-scheduler")
+        except Exception as exc:  # keep the watchdog alive after retailer/network failures
+            with _ops_lock:
+                _ops_requests["railway-scheduler"] += 1
+                _ops_events.appendleft({"at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                                        "source": "railway-scheduler", "action": "check_error",
+                                        "detail": str(exc)[:240]})
+        next_run += CHECK_INTERVAL_SECONDS
+        time.sleep(max(1, next_run - time.monotonic()))
+
+
+@app.on_event("startup")
+def start_railway_scheduler():
+    threading.Thread(target=_railway_scheduler, name="retailer-check-scheduler", daemon=True).start()
 
 
 @app.get("/api/check")
-def live_check():
-    """Share a retailer observation for up to 60 seconds without renewing its timestamp."""
-    with _check_lock:
-        if _check_cache["result"] is not None and time.monotonic() - _check_cache["at"] < 60:
-            return {**_check_cache["result"], "cached": True}
-        result = check_all()
-        saved = read_json_file("last-check.json") or {}
-        for key in URLS:
-            observation = (saved.get("evidence") or {}).get(key)
-            if observation:
-                result[key]["scheduled_check"] = {"checked_at": saved.get("last_checked"),
-                                                  "status": observation.get("status"),
-                                                  "detail": observation.get("detail")}
-        _check_cache.update(at=time.monotonic(), result=result)
-        return {**result, "cached": False}
+def live_check(source: str = Query("website", max_length=40), force: bool = False):
+    """Reuse any check from the last 285s; all callers share the same check lock."""
+    return coordinated_check(source=source, force=force)
+
+
+@app.get("/api/ops/status")
+def ops_status():
+    """Runtime monitoring counters; counts are explicitly scoped to this process lifetime."""
+    with _ops_lock:
+        return {"started_at": _started_at, "check_interval_seconds": CHECK_INTERVAL_SECONDS,
+                "checked_at": _check_cache["result"].get("checked_at") if _check_cache["result"] else None,
+                "checks_by_source": dict(_ops_checks), "requests_by_source": dict(_ops_requests),
+                "reused_by_source": dict(_ops_reused),
+                "events": list(_ops_events)}
 
 
 @app.get("/api/stock-windows")

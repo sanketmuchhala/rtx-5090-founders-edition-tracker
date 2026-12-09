@@ -9,9 +9,9 @@ static or scheduled, not a running server.
 
 | Piece | Where | What it does |
 |---|---|---|
-| FastAPI backend (`api/app.py`) | Railway, auto-deploys on push to `main` | Serves status / restocks / forecast / daily series; live `/api/check`; baseline forecast refresh |
+| FastAPI backend (`api/app.py`) | Railway, auto-deploys when watched paths change | Serves status / restocks / forecast / daily series; five-minute checker; shared `/api/check` coordination |
 | Static site (`index.html`) | GitHub Pages | The public tracker page; fetches this API first (`assets/app.js`), falls back to `data/last-check.json` in the repo |
-| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Checks the four tracked retailer listings, updates `data/last-check.json`, opens an issue on a detected restock |
+| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min at :07/:22/:37/:52 UTC | Reuses a recent Railway result; if Railway is unreachable, runs the same validator locally. Updates the repo snapshot and opens an issue on a detected restock. |
 | TimesFM forecast (`data/timesfm-forecast.csv`) | One-off run on a dev machine | TimesFM 2.5 output, frozen in the repo. **Not** re-run live — see below |
 
 ## Frontend wiring — how GitHub Pages connects to Railway
@@ -22,10 +22,10 @@ whole connection; there is no server-side rendering and no build step.
 
 - `assets/app.js` sets `API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app"`
   and `API_ENABLED = true`, then on every load / 60-second poll:
-  - `GET ${API_BASE}/api/check` reads the retailer observations. A timeout
+  - `GET ${API_BASE}/api/check` reads coordinated retailer observations. The API reuses a result younger than 285 seconds, so page polling does not trigger extra retailer requests. **Check now** sends `force=true`. A timeout
     falls back to the scheduled API snapshot, then the repository snapshot.
     Only a live verified SKU and exact USD price can enable the in-stock badge.
-    It expires two minutes after the check began.
+    It expires six minutes after the check began.
   - `GET ${API_BASE}/api/restocks`, `/api/forecast`, `/api/daily?limit=677`
     first, falling back to the local CSV fetches. API rows are normalised
     to strings (`apiRows`) because the API coerces numbers (`event_flag`
@@ -58,7 +58,8 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
-| `/api/check` | GET | Checks the Best Buy offer and purchase control for SKU 6614151 and the NVIDIA US FE inventory service for NVGFT590. Newegg and Walmart checks match the catalog item, FE model, new condition, direct seller and USD offer. Positive results require two reads at exact MSRP. Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
+| `/api/check` | GET | Shared check path for Railway, GitHub Actions, and the website. Reuses results younger than 285 seconds; `force=true` requests a fresh check. Positive results require two reads at exact MSRP and exact listing/seller validation. Never buys or checks out. A blocked or ambiguous page returns `unknown`. |
+| `/api/ops/status` | GET | Railway process-lifetime counts by check caller and recent activity events. Counts reset on restart/deploy; recent GitHub runs are read from the public Actions API. |
 | `/api/forecast/refresh` | POST | Recomputes **forecast-v3** (pure Python: Beta-smoothed weekday rate over a trailing 90-day window x holiday factor, on the online series, from the daily CSV, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, top 3 action windows, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the v1/v2/v3 backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
 | `/api/forecast/evaluate` | GET | Walk-forward backtest, **v1 vs v2 vs v3**, against the 677-day daily series (pure Python, no ML download), on both the all-64-event and online-only targets. See "Forecast evaluation" below. |
 | `/api/partner` | GET | `data/partner-availability.csv` as a JSON list — partner-card availability, a separate series. Tested as a predictor and rejected (see `docs/forecast.md`). |
@@ -83,15 +84,38 @@ GET /api/status
 | `PORT` | No (Railway sets it) | `8000` | The port uvicorn listens on. |
 | `DATA_DIR` | No | `<repo root>/data` | Override if the data files live elsewhere. |
 
-No secrets, no API keys, no payment data. Nothing in this service needs
-an environment variable with a secret in it.
+No secrets, no API keys, no payment data. The workflow calls the public coordinated check endpoint; if Railway cannot be reached, it runs the same checker on the runner.
+
+## Check scheduling and coordination
+
+Railway starts a background checker with the FastAPI service, checks
+immediately, then targets a five-minute interval. `/api/check` shares its
+in-process lock and reuses a result younger than 285 seconds. GitHub Actions
+runs every 15 minutes at :07/:22/:37/:52 UTC and requests the shared result.
+If recent, it records the reuse in its Actions job summary without scraping
+retailers again. If stale, the API checks under the same lock. If Railway is
+unreachable, GitHub runs `check_all()` locally and records that fallback in
+the job summary. Railway's independent scheduler continues if GitHub's
+scheduled event is delayed or missing.
+
+This avoids duplicate retailer reads when both services are healthy and close
+in time. When Railway is unreachable, cross-service coordination cannot be
+confirmed; GitHub uses the fallback to keep monitoring. GitHub schedules are
+best effort, so Railway supplies the five-minute cadence. The [public monitor](../monitor.html)
+shows Railway counters since the current process started and public GitHub
+workflow history. Railway counters reset after a process restart or deploy.
+Before logging an alert from a reused positive older than the validator's
+two-minute freshness limit, GitHub forces a fresh confirmation.
 
 ## Deploy (Railway)
 
 1. Connect this repo to Railway (already done — the user linked it).
 2. Railway detects `railway.json` + `requirements.txt` (Nixpacks) and runs:
    `uvicorn api.app:app --host 0.0.0.0 --port $PORT`
-3. Every push to `main` redeploys automatically.
+3. Railway's `watchPatterns` only redeploy when backend code, dependencies,
+   Railway config, or a CSV dataset changes. Routine `data/last-check.json`
+   updates do not restart the checker. This keeps check activity counters and
+   the five-minute scheduler running through routine status refreshes.
 4. Public domain (done 2026-12-07): `https://rtx-5090-founders-edition-tracker-production.up.railway.app`
    (Railway → service → Settings → Networking → Generate Domain). That
    domain is now wired into `README.md`, `index.html`, and `assets/app.js`.

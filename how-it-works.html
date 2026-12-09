@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How the tracker works · RTX 5090 FE</title>
+  <meta name="description" content="How Railway and GitHub Actions coordinate retailer checks, verify inventory, and record prediction data.">
+  <link rel="stylesheet" href="assets/styles.css?v=check-orchestration-1">
+  <link rel="stylesheet" href="assets/monitor.css?v=check-orchestration-1">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header"><div class="site-brand"><h1 class="site-title">How the tracker works</h1><p class="site-subtitle">Check scheduling, overlap prevention, validation, and history</p></div>
+      <div class="header-actions"><a class="btn btn-quiet" href="index.html">Tracker</a><a class="btn" href="monitor.html">Checker monitor</a></div></header>
+    <main>
+      <section class="section"><div class="card explainer-card">
+        <h2 class="section-title">One shared five-minute check path</h2>
+        <p>Railway runs the primary checker every five minutes. The website, the Railway scheduler, and the GitHub workflow use the same Railway check endpoint and lock. A successful result is reused for 285 seconds, so a request arriving near an existing check does not fetch all retailer pages again.</p>
+        <div class="flow-grid"><div><span class="flow-time">Every 5 min</span><strong>Railway scheduler</strong><p>Runs a check when no recent result exists. It keeps working even if a scheduled GitHub run is delayed or skipped.</p></div><div><span class="flow-time">Every 15 min</span><strong>GitHub Actions</strong><p>Requests the coordinated Railway result. It reuses a recent check; if the API is unreachable, the workflow runs the same local validator as a fallback.</p></div><div><span class="flow-time">On page load / refresh</span><strong>Tracker website</strong><p>Reads the latest result. “Check now” asks Railway to force a fresh check; ordinary page polling reuses the shared recent result.</p></div></div>
+      </div></section>
+      <section class="section"><div class="card explainer-card">
+        <h2 class="section-title">Overlap and fallback</h2>
+        <ol class="explainer-list"><li>All checks that reach Railway go through one process-wide lock.</li><li>Railway reuses a check younger than 285 seconds. The scheduler cadence is five minutes, leaving a short margin for jitter.</li><li>The GitHub schedule runs at minutes 7, 22, 37, and 52 UTC, away from the top of the hour. If its run overlaps a recent Railway check, it records that reuse in the Actions summary and does not re-fetch retailers.</li><li>If Railway cannot be reached, GitHub runs <code>api.stock.check_all()</code> locally and saves the resulting snapshot. The Railway scheduler remains the independent path if GitHub Actions is delayed or does not start.</li></ol>
+        <p class="table-note">GitHub scheduled events are best effort. They may be delayed or dropped during high load, so the Railway scheduler is the primary cadence source.</p>
+      </div></section>
+      <section class="section"><div class="card explainer-card">
+        <h2 class="section-title">What qualifies as “in stock”</h2>
+        <p>The checker inspects the official US listing or inventory endpoint for NVIDIA, Best Buy, Newegg, and Walmart. It requires the tracked FE item/SKU, a direct retailer seller, new condition where provided, USD pricing at the retailer’s accepted MSRP, and a successful second read for positive offers. Ambiguous, blocked, stale, or incomplete pages produce <strong>unknown</strong>; they are never promoted to confirmed availability.</p>
+        <p>Sales tax is retailer and location dependent. Listed prices are before tax. Forecasts remain model predictions and never count as stock evidence.</p>
+      </div></section>
+      <section class="section"><div class="card explainer-card">
+        <h2 class="section-title">What the monitor can show</h2>
+        <p>The <a href="monitor.html">Checker Monitor</a> reads Railway’s in-process activity counters and recent events, plus public GitHub Actions run history. Railway counters are scoped to the current process and reset after a restart or deploy. GitHub run history is retained by GitHub and links to each run’s detailed job summary. A local GitHub fallback cannot report back to Railway while the API is unavailable, so its run summary is the source for that fallback result.</p>
+        <p><a href="docs/backend.md">Backend documentation</a> has endpoint details, deployment notes, and operating behavior.</p>
+      </div></section>
+    </main>
+    <footer class="site-footer"><span>Read-only availability monitoring; no purchase or checkout automation runs here.</span><div class="footer-links"><a href="index.html">Tracker</a><a href="monitor.html">Monitor</a><a href="docs/backend.md">Backend docs</a></div></footer>
+  </div>
+</body>
+</html>

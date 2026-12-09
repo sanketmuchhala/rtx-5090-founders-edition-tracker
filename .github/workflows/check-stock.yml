@@ -2,7 +2,7 @@ name: Check RTX 5090 FE stock
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # every 15 minutes
+    - cron: "7,22,37,52 * * * *"   # every 15 minutes, offset from hour boundaries
   workflow_dispatch: {}
 
 permissions:
@@ -27,13 +27,16 @@ jobs:
           import csv, datetime, json, os
           from pathlib import Path
           from api.stock import NAMES, URLS, verified_snapshot
-          last = json.loads(Path("data/last-check.json").read_text())
+          run = json.loads(Path("data/current-check.json").read_text())
+          last = run["snapshot"]
+          previous = run["previous_status"]
           today = datetime.date.today().isoformat()
           rows = list(csv.DictReader(open("data/rtx-5090-fe-restocks.csv")))
           seen = {(r["date"], r["retailer"]) for r in rows}
           found = []
           for key, retailer in NAMES.items():
-              if verified_snapshot(last, key) and (today, retailer) not in seen:
+              if (verified_snapshot(last, key) and previous.get(key) != "in_stock"
+                      and (today, retailer) not in seen):
                   found.append({"retailer": retailer, "price_usd": last[f"price_{key}_usd"],
                                 "url": URLS[key], "key": key})
           if found:

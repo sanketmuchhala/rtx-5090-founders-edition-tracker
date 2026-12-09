@@ -12,7 +12,7 @@
   ];
   const EMPTY_CHECK = Object.fromEntries(retailers.map(({key}) => [key, "unknown"]));
   EMPTY_CHECK.last_checked = null;
-  const MAX_AGE_MS = 120_000;
+  const MAX_AGE_MS = 360_000;
 
   const FALLBACK_RESTOCKS = [
     {
@@ -817,7 +817,7 @@
     try {
       const sources = [
         ...(API_ENABLED ? [
-          [`${API_BASE}/api/check`, "Retailer check via Railway", true],
+          [`${API_BASE}/api/check?source=website${manual ? "&force=true" : ""}`, "Coordinated retailer check via Railway", true],
           [`${API_BASE}/api/status`, "Scheduled snapshot via Railway", false],
         ] : []),
         ["data/last-check.json", "Saved repository snapshot", false],
