@@ -1,0 +1,33 @@
+name: Refresh TimesFM forecast
+on:
+  schedule:
+    - cron: '29 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: timesfm-forecast
+  cancel-in-progress: false
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CPU inference dependencies
+        run: |
+          pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt timesfm==2.0.2
+      - name: Run Google TimesFM and evaluate predictions
+        run: python scripts/forecast_timesfm.py
+      - name: Publish successful inference
+        run: |
+          git config user.name rtx-5090-tracker-bot
+          git config user.email rtx-5090-tracker-bot@users.noreply.github.com
+          git add data/timesfm-forecast.csv data/forecast-run.json
+          git commit -m "Refresh TimesFM predictions and rolling forecast evaluation"
+          git pull --rebase origin main
+          git push origin HEAD:main

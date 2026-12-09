@@ -264,7 +264,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-10-19,Sunday,unknown,unknown,,,0
 2025-10-20,Monday,unknown,unknown,,,0
 2025-10-21,Tuesday,unknown,unknown,,,0
-2025-10-22,Wednesday,1,unknown,1999.99,,1
+2025-10-22,Wednesday,1,1,1999.99,1999.00,1
 2025-10-23,Thursday,1,unknown,1999.99,,1
 2025-10-24,Friday,1,unknown,1999.99,,1
 2025-10-25,Saturday,unknown,unknown,,,0
@@ -287,10 +287,10 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-11-11,Tuesday,unknown,unknown,,,0
 2025-11-12,Wednesday,unknown,unknown,,,0
 2025-11-13,Thursday,unknown,unknown,,,0
-2025-11-14,Friday,unknown,unknown,,,0
+2025-11-14,Friday,unknown,1,,1999.00,1
 2025-11-15,Saturday,unknown,unknown,,,0
 2025-11-16,Sunday,unknown,unknown,,,0
-2025-11-17,Monday,1,unknown,1999.99,,1
+2025-11-17,Monday,1,1,1999.99,1999.00,1
 2025-11-18,Tuesday,unknown,unknown,,,0
 2025-11-19,Wednesday,unknown,unknown,,,0
 2025-11-20,Thursday,1,unknown,1999.99,,1
@@ -304,7 +304,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-11-28,Friday,1,unknown,1999.99,,1
 2025-11-29,Saturday,1,unknown,1999.99,,1
 2025-11-30,Sunday,unknown,unknown,,,0
-2025-12-01,Monday,1,unknown,1999.99,,1
+2025-12-01,Monday,1,1,1999.99,1999.00,1
 2025-12-02,Tuesday,unknown,unknown,,,0
 2025-12-03,Wednesday,unknown,unknown,,,0
 2025-12-04,Thursday,unknown,unknown,,,0
@@ -313,7 +313,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-12-07,Sunday,unknown,unknown,,,0
 2025-12-08,Monday,unknown,unknown,,,0
 2025-12-09,Tuesday,unknown,unknown,,,0
-2025-12-10,Wednesday,unknown,unknown,,,0
+2025-12-10,Wednesday,unknown,1,,1999.00,1
 2025-12-11,Thursday,unknown,unknown,,,0
 2025-12-12,Friday,unknown,unknown,,,0
 2025-12-13,Saturday,unknown,unknown,,,0
@@ -321,7 +321,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-12-15,Monday,unknown,unknown,,,0
 2025-12-16,Tuesday,1,unknown,1999.99,,1
 2025-12-17,Wednesday,1,unknown,1999.99,,1
-2025-12-18,Thursday,unknown,unknown,,,0
+2025-12-18,Thursday,unknown,1,,1999.00,1
 2025-12-19,Friday,unknown,unknown,,,0
 2025-12-20,Saturday,1,unknown,1999.99,,1
 2025-12-21,Sunday,unknown,unknown,,,0
@@ -333,7 +333,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2025-12-27,Saturday,unknown,unknown,,,0
 2025-12-28,Sunday,unknown,unknown,,,0
 2025-12-29,Monday,unknown,unknown,,,0
-2025-12-30,Tuesday,unknown,unknown,,,0
+2025-12-30,Tuesday,unknown,1,,1999.00,1
 2025-12-31,Wednesday,unknown,unknown,,,0
 2026-01-01,Thursday,unknown,unknown,,,0
 2026-01-02,Friday,unknown,unknown,,,0
@@ -354,7 +354,7 @@ date,weekday,bestbuy_in_stock,nvidia_in_stock,price_bestbuy_usd,price_nvidia_usd
 2026-01-17,Saturday,unknown,unknown,,,0
 2026-01-18,Sunday,unknown,unknown,,,0
 2026-01-19,Monday,unknown,unknown,,,0
-2026-01-20,Tuesday,1,1,1999.99,1999.0,1
+2026-01-20,Tuesday,1,1,1999.99,1999.00,1
 2026-01-21,Wednesday,1,unknown,1999.99,,1
 2026-01-22,Thursday,1,unknown,1999.99,,1
 2026-01-23,Friday,1,unknown,1999.99,,1
