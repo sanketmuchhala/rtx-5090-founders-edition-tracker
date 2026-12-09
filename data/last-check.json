@@ -1,5 +1,5 @@
 {
-  "last_checked": "2026-12-09T00:54:50.509865+00:00",
+  "last_checked": "2026-12-09T01:02:41.312594+00:00",
   "source": "github-action",
   "evidence": {
     "nvidia": {
@@ -17,10 +17,30 @@
       "price_usd": null,
       "verified": false,
       "detail": "Retailer check unavailable (TimeoutError)"
+    },
+    "newegg": {
+      "status": "unknown",
+      "sku": "1FT-0004-008V4",
+      "url": "https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4",
+      "price_usd": null,
+      "verified": false,
+      "detail": "Retailer check unavailable (HTTPError)"
+    },
+    "walmart": {
+      "status": "unknown",
+      "sku": "15176552726",
+      "url": "https://www.walmart.com/ip/15176552726",
+      "price_usd": null,
+      "verified": false,
+      "detail": "No conclusive first-party offer"
     }
   },
   "nvidia": "sold_out",
   "price_nvidia_usd": null,
   "best_buy": "unknown",
-  "price_best_buy_usd": null
+  "price_best_buy_usd": null,
+  "newegg": "unknown",
+  "price_newegg_usd": null,
+  "walmart": "unknown",
+  "price_walmart_usd": null
 }
