@@ -802,6 +802,16 @@ code {
   padding: 4px 18px;
 }
 
+.section-description { color: var(--text-secondary); font-size: 13px; line-height: 1.55; max-width: 760px; margin: 7px 0 0; }
+.official-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; border-top: 1px solid var(--border); }
+.official-model { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.official-model > div { display: grid; gap: 5px; }
+.official-model strong { color: var(--text); font-size: 13px; }
+.official-model a, .section-footnote a { color: var(--text-muted); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }
+.official-price { color: var(--text); font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.official-model small { grid-column: 1 / -1; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+.section-footnote { color: var(--text-muted); font-size: 11px; line-height: 1.55; margin: 12px 0 0; }
+
 .retailer-detail-row {
   display: grid;
   grid-template-columns: minmax(170px, 1fr) 110px 180px minmax(190px, 1.2fr);
@@ -827,6 +837,9 @@ code {
 @media (max-width: 680px) {
   .retailer-details { padding: 0 14px; }
   .retailer-detail-row { grid-template-columns: 1fr auto; gap: 8px 12px; padding: 13px 0; }
+  .official-models { grid-template-columns: 1fr; }
+  .official-model { grid-template-columns: minmax(0, 1fr) auto; }
+  .official-price { font-size: 12px; }
   .retailer-main { grid-column: 1; }
   .retailer-detail-row .retailer-badge { grid-column: 2; grid-row: 1; }
   .retailer-price { grid-column: 1; }
