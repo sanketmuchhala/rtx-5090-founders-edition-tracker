@@ -7,6 +7,8 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const age = (value) => { if (!value) return "No check recorded"; const m = Math.max(0, Math.floor((Date.now()-Date.parse(value))/60000)); return m < 1 ? "less than a minute ago" : `${m} minute${m===1?"":"s"} ago`; };
   async function loadRailway() {
+    const utcDate=new Date().toISOString().slice(0,10);
+    document.getElementById("today-dataset").href=`https://raw.githubusercontent.com/sanketmuchhala/rtx-5090-founders-edition-tracker/main/data/check-history/${utcDate}.csv`;
     const [ops, status] = await Promise.all([fetch(`${API}/api/ops/status`,{cache:"no-store"}),fetch(`${API}/api/status`,{cache:"no-store"})]);
     if (!ops.ok || !status.ok) throw new Error("Railway API returned an error");
     const data=await ops.json(), latest=await status.json();
@@ -18,6 +20,15 @@
     document.getElementById("railway-last").textContent=fmt(data.checked_at||latest.last_checked);
     document.getElementById("railway-age").textContent=age(data.checked_at||latest.last_checked);
     document.getElementById("github-reused").textContent=(data.reused_by_source||{})["github-actions"]||0;
+    document.getElementById("dataset-count").textContent=data.dataset_commits||0;
+    const datasetConfig=document.getElementById("dataset-config");
+    datasetConfig.textContent=data.dataset_logging_enabled
+      ? `${data.dataset_commit_errors||0} commit errors since process start`
+      : "Railway TRACKER_GITHUB_TOKEN is not configured";
+    datasetConfig.classList.toggle("monitor-error",!data.dataset_logging_enabled);
+    document.getElementById("dataset-last").textContent=data.dataset_last_commit
+      ? `Most recent: ${fmt(data.dataset_last_commit.at)}`
+      : "Most recent commit: —";
     document.getElementById("api-health").textContent="Railway: connected";
     document.getElementById("monitor-sub").classList.remove("monitor-error");
     document.getElementById("monitor-title").textContent="Checker activity is available";
@@ -25,7 +36,7 @@
     const events=(data.events||[]).slice(0,30);
     document.getElementById("railway-events").innerHTML=events.length?events.map(e=>{
       const statuses=e.statuses?Object.entries(e.statuses).map(([k,v])=>`${k}: ${v}`).join(" · "):e.detail||"—";
-      const action=e.action==="reused_recent_check"?"Reused recent result":e.action==="check_error"?"Check error":"Retailer check";
+      const action=e.action==="reused_recent_check"?"Reused recent result":e.action==="check_error"?"Check error":e.action==="dataset_commit"?"Committed check dataset":e.action==="dataset_commit_error"?"Dataset commit failed":"Retailer check";
       return `<tr><td>${esc(fmt(e.at))}</td><td>${esc(e.source)}</td><td>${esc(action)}</td><td>${esc(statuses)}</td></tr>`;
     }).join(""):`<tr><td colspan="4">No runtime events recorded yet. The scheduler checks once when Railway starts.</td></tr>`;
     document.getElementById("updated-at").textContent=fmt(new Date().toISOString());

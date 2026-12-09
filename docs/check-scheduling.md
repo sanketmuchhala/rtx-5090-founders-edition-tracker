@@ -5,6 +5,7 @@
 - **Railway** is the primary checker. FastAPI starts one daemon scheduler that checks immediately and then targets every five minutes.
 - **GitHub Actions** runs at minutes 7, 22, 37, and 52 UTC. It asks the same Railway `/api/check` endpoint for the result.
 - **The website** reads the coordinated endpoint for status. Its manual Check now request sets `force=true`.
+- **The dataset** stores one CSV per UTC day under `data/check-history/`. GitHub commits every scheduled workflow run, including reused results. Railway commits each actual poll when its GitHub token is configured.
 
 ## Avoiding duplicate retailer requests
 
@@ -36,3 +37,13 @@ Open [`monitor.html`](../monitor.html) to see:
 The monitor reads Railway `/api/ops/status` and GitHub's public Actions API.
 When Railway is offline, its runtime counters are unavailable; the GitHub job
 history and the job summary remain available.
+
+Set `TRACKER_GITHUB_TOKEN` in Railway to enable its per-check commits. Use a
+fine-grained token limited to this repository with Contents read/write
+permission. The credential is never stored in the repo. Each commit changes
+only that day's history CSV, which Railway watch patterns and the Pages
+workflow exclude, so logging does not restart either service.
+
+In Railway, open the tracker service's **Variables** tab and add
+`TRACKER_GITHUB_TOKEN` with the token value; Railway will restart the service
+and the monitor will then show dataset logging as configured.

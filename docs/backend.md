@@ -58,7 +58,7 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
-| `/api/check` | GET | Shared check path for Railway, GitHub Actions, and the website. Reuses results younger than 285 seconds; `force=true` requests a fresh check. Positive results require two reads at exact MSRP and exact listing/seller validation. Never buys or checks out. A blocked or ambiguous page returns `unknown`. |
+| `/api/check` | GET | Shared check path for Railway, GitHub Actions, and the website. Reuses results younger than 285 seconds; `force=true` asks for a fresh check, subject to a four-minute cooldown. Positive results require two reads at exact MSRP and exact listing/seller validation. Never buys or checks out. A blocked or ambiguous page returns `unknown`. |
 | `/api/ops/status` | GET | Railway process-lifetime counts by check caller and recent activity events. Counts reset on restart/deploy; recent GitHub runs are read from the public Actions API. |
 | `/api/forecast/refresh` | POST | Recomputes **forecast-v3** (pure Python: Beta-smoothed weekday rate over a trailing 90-day window x holiday factor, on the online series, from the daily CSV, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, top 3 action windows, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the v1/v2/v3 backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
 | `/api/forecast/evaluate` | GET | Walk-forward backtest, **v1 vs v2 vs v3**, against the 677-day daily series (pure Python, no ML download), on both the all-64-event and online-only targets. See "Forecast evaluation" below. |
@@ -83,8 +83,9 @@ GET /api/status
 |---|---|---|---|
 | `PORT` | No (Railway sets it) | `8000` | The port uvicorn listens on. |
 | `DATA_DIR` | No | `<repo root>/data` | Override if the data files live elsewhere. |
+| `TRACKER_GITHUB_TOKEN` | Required for Railway dataset commits | None | Fine-grained GitHub token with Contents read/write on this repository. Keep it in Railway variables; do not commit it. Without it, Railway still checks stock but records dataset commit errors in the monitor. |
 
-No secrets, no API keys, no payment data. The workflow calls the public coordinated check endpoint; if Railway cannot be reached, it runs the same checker on the runner.
+The token is used only to append one dated CSV record per Railway retailer poll. The GitHub Actions workflow uses its scoped `GITHUB_TOKEN` for its own check-run row. No payment data or purchasing credentials are used. If Railway cannot be reached, the workflow runs the same checker on the runner.
 
 ## Check scheduling and coordination
 
@@ -107,15 +108,24 @@ workflow history. Railway counters reset after a process restart or deploy.
 Before logging an alert from a reused positive older than the validator's
 two-minute freshness limit, GitHub forces a fresh confirmation.
 
+Each GitHub scheduled run appends one event row to
+`data/check-history/YYYY-MM-DD.csv` through the GitHub Contents API and creates
+a commit containing that dataset file only. Railway does the same for every
+actual check when `TRACKER_GITHUB_TOKEN` is configured. GitHub rows distinguish
+`retailer_check` from `reused_recent_result`; the latter records the workflow
+handoff without claiming a new retailer fetch. Files rotate daily to keep each
+Contents API update small. The monitor links to the current UTC day's CSV.
+
 ## Deploy (Railway)
 
 1. Connect this repo to Railway (already done — the user linked it).
 2. Railway detects `railway.json` + `requirements.txt` (Nixpacks) and runs:
    `uvicorn api.app:app --host 0.0.0.0 --port $PORT`
 3. Railway's `watchPatterns` only redeploy when backend code, dependencies,
-   Railway config, or a CSV dataset changes. Routine `data/last-check.json`
-   updates do not restart the checker. This keeps check activity counters and
-   the five-minute scheduler running through routine status refreshes.
+   Railway config, or a top-level CSV dataset changes. Dated files under
+   `data/check-history/` and routine `data/last-check.json` updates do not
+   restart the checker. This keeps check activity counters and the five-minute
+   scheduler running through routine status refreshes.
 4. Public domain (done 2026-12-07): `https://rtx-5090-founders-edition-tracker-production.up.railway.app`
    (Railway → service → Settings → Networking → Generate Domain). That
    domain is now wired into `README.md`, `index.html`, and `assets/app.js`.

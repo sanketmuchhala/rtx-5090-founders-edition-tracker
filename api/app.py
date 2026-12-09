@@ -14,8 +14,8 @@ docs/forecast.md), and GET /api/forecast/evaluate returns the v1/v2/v3
 walk-forward backtest. TimesFM is kept as a component in the repo script,
 not run live.
 
-No payment data, no secrets, no buying/checkout anywhere in this app.
-The backend only reads public retailer pages and reports what they say.
+No payment data, no buying, and no checkout anywhere in this app. It reads
+public retailer pages. An optional GitHub token only appends check-history rows.
 """
 import csv
 import datetime as dt
@@ -30,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 
+from api.check_history import append_record, make_record
 from api.stock import MAX_AGE_SECONDS, NAMES, URLS, check_all, verified_snapshot
 
 from fastapi import FastAPI, Query
@@ -155,12 +156,17 @@ _check_cache = {"at": 0.0, "result": None, "source": None}
 _check_lock = Lock()
 CHECK_INTERVAL_SECONDS = 300
 CHECK_CACHE_SECONDS = 285
+MIN_FORCE_GAP_SECONDS = 240
+_last_force_at = 0.0
 _started_at = dt.datetime.now(dt.timezone.utc).isoformat()
 _ops_lock = Lock()
 _ops_events = deque(maxlen=250)
 _ops_checks = Counter()
 _ops_requests = Counter()
 _ops_reused = Counter()
+_ops_dataset_commits = 0
+_ops_dataset_commit_errors = 0
+_ops_dataset_last_commit = None
 
 
 def _write_snapshot(result, source):
@@ -198,16 +204,48 @@ def _check_is_fresh():
 
 def coordinated_check(source="website", force=False):
     """One process-wide check path shared by Railway, GitHub, and the site."""
+    global _last_force_at
     with _check_lock:
-        if not force and _check_is_fresh():
+        force_allowed = force and time.monotonic() - _last_force_at >= MIN_FORCE_GAP_SECONDS
+        if (not force or not force_allowed) and _check_is_fresh():
             result = _check_cache["result"]
             _record_activity(source, False, result)
             return {**result, "cached": True, "check_source": _check_cache["source"]}
         result = check_all()
+        if force_allowed:
+            _last_force_at = time.monotonic()
         _check_cache.update(at=time.monotonic(), result=result, source=source)
         _write_snapshot(result, source)
         _record_activity(source, True, result)
-        return {**result, "cached": False, "check_source": source}
+    # Append outside the check lock so GitHub's commit latency cannot block
+    # other callers from reusing the completed retailer result.
+    history = _commit_dataset_row(make_record({**result, "check_source": source}, requested_by=source))
+    response = {**result, "cached": False, "check_source": source}
+    if history:
+        response["dataset"] = history
+    return response
+
+
+def _commit_dataset_row(record):
+    global _ops_dataset_commits, _ops_dataset_commit_errors, _ops_dataset_last_commit
+    try:
+        saved = append_record(record, os.environ.get("TRACKER_GITHUB_TOKEN"))
+        with _ops_lock:
+            if not saved.get("duplicate"):
+                _ops_dataset_commits += 1
+                _ops_dataset_last_commit = {"path": saved["path"], "commit": saved.get("commit"),
+                                            "at": dt.datetime.now(dt.timezone.utc).isoformat()}
+                _ops_events.appendleft({"at": _ops_dataset_last_commit["at"], "source": record["requested_by"],
+                                        "action": "dataset_commit", "path": saved["path"],
+                                        "commit": saved.get("commit")})
+        return saved
+    except Exception as exc:
+        with _ops_lock:
+            _ops_dataset_commit_errors += 1
+            _ops_events.appendleft({"at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                                    "source": record["requested_by"], "action": "dataset_commit_error",
+                                    "detail": str(exc)[:240]})
+        return {"error": str(exc)[:240]}
 
 
 def _railway_scheduler():
@@ -235,6 +273,8 @@ def start_railway_scheduler():
 @app.get("/api/check")
 def live_check(source: str = Query("website", max_length=40), force: bool = False):
     """Reuse any check from the last 285s; all callers share the same check lock."""
+    if source not in {"website", "website-manual", "github-actions"}:
+        source = "website"
     return coordinated_check(source=source, force=force)
 
 
@@ -246,6 +286,10 @@ def ops_status():
                 "checked_at": _check_cache["result"].get("checked_at") if _check_cache["result"] else None,
                 "checks_by_source": dict(_ops_checks), "requests_by_source": dict(_ops_requests),
                 "reused_by_source": dict(_ops_reused),
+                "dataset_logging_enabled": bool(os.environ.get("TRACKER_GITHUB_TOKEN")),
+                "dataset_commits": _ops_dataset_commits,
+                "dataset_commit_errors": _ops_dataset_commit_errors,
+                "dataset_last_commit": _ops_dataset_last_commit,
                 "events": list(_ops_events)}
 
 

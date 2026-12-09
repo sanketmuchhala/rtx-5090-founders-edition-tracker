@@ -26,6 +26,7 @@ Prices are before applicable sales tax.
 | `data/rtx-5090-fe-restocks-excluded.csv` | Things deliberately left out, with reasons |
 | `data/timesfm-forecast.csv` | 30-day forecast table (Dec 8, 2026 – Jan 6, 2027) |
 | `data/last-check.json` | Last availability-state snapshot; updated on a state/price change, not every polling cycle |
+| `data/check-history/YYYY-MM-DD.csv` | Append-only records of GitHub check runs and Railway retailer checks, one file per UTC day |
 | `docs/dataset.md` | Sources, methods, what is confirmed vs unknown, traps found |
 | `docs/forecast.md` | TimesFM forecast, baseline comparison, limitations |
 | `docs/auto-buy.md` | How auto-buy connects (tracker only — buying is separate) |
@@ -105,6 +106,11 @@ fetching retailer pages again. If stale, Railway performs a coordinated check.
 If Railway is unreachable, Actions runs the same validator locally. The
 [monitor page](monitor.html) shows Railway runtime counters and GitHub workflow
 runs; [how it works](how-it-works.html) explains the handoff.
+Every GitHub scheduled run commits one row to that day's check-history CSV,
+including when it reused a recent Railway result. Every actual Railway poll
+also commits one row when `TRACKER_GITHUB_TOKEN` is configured on Railway.
+The token needs Contents read/write access to this repository. Check-history
+commits update only their dated CSV and do not redeploy Railway or GitHub Pages.
 
 The checker and Railway use the same validator. NVIDIA must return
 an active US inventory record for NVGFT590 at $1,999 with a first-party purchase
@@ -135,7 +141,7 @@ full API reference.
   unreachable; see `docs/backend.md`.
 - Endpoints: `GET /` (health), `GET /api/status`, `GET /api/restocks`,
   `GET /api/forecast`, `GET /api/daily?limit=30`,
-  `GET /api/check` (shared live check, reuses results up to 285s; `force=true` bypasses the cache),
+  `GET /api/check` (shared check, reuses results up to 285s; forced checks have a four-minute cooldown),
   `POST /api/forecast/refresh` (weekday-baseline recompute only, with
   confidence intervals, labelled a lower bound, not a schedule),
   `GET /api/forecast/evaluate` (walk-forward backtest — the baseline

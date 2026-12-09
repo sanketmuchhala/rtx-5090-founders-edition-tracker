@@ -817,7 +817,7 @@
     try {
       const sources = [
         ...(API_ENABLED ? [
-          [`${API_BASE}/api/check?source=website${manual ? "&force=true" : ""}`, "Coordinated retailer check via Railway", true],
+          [`${API_BASE}/api/check?source=${manual ? "website-manual&force=true" : "website"}`, "Coordinated retailer check via Railway", true],
           [`${API_BASE}/api/status`, "Scheduled snapshot via Railway", false],
         ] : []),
         ["data/last-check.json", "Saved repository snapshot", false],

@@ -3,6 +3,8 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: ["main"]
+    paths-ignore:
+      - "data/check-history/**"
   workflow_dispatch: {}
 
 permissions:

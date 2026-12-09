@@ -10,6 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+from api.check_history import append_record, make_record
 from api.stock import MAX_AGE_SECONDS, URLS, check_all
 
 
@@ -72,6 +73,18 @@ def main():
     run_snapshot = {"snapshot": snapshot, "previous_status": previous_status,
                     "changed": changed or not previous, "check_source": source}
     (REPO / "data/current-check.json").write_text(json.dumps(run_snapshot, indent=2) + "\n")
+    history = None
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        check_source = check.get("check_source", "github-actions-fallback")
+        record = make_record(check, requested_by="github-actions", cached=check.get("cached", False))
+        existing_history = check.get("dataset") or {}
+        if (check.get("cached") or check_source == "github-actions-fallback"
+                or existing_history.get("error") or not existing_history.get("commit")):
+            # Cached workflow invocations are dataset events too. If Railway
+            # could not commit a fresh poll, Actions uses its scoped token.
+            history = append_record(record, os.environ.get("GITHUB_TOKEN"))
+        else:
+            history = existing_history
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         action = "Reused the recent Railway check" if check.get("cached") else "Ran a retailer check"
@@ -80,6 +93,9 @@ def main():
         lines = [f"### Retailer check: {action}", "",
                  f"- Observed at: `{check['checked_at']}`",
                  f"- Check performed by: `{check.get('check_source', source)}`", "",
+                 f"- Dataset commit: `{history['commit'] if history else 'not recorded'}`",
+                 f"- Dataset path: `data/check-history/{record['event_at'][:10]}.csv`" if history else "",
+                 "",
                  "| Retailer | Result | Price |", "|---|---|---:|"]
         for key in URLS:
             item = check[key]

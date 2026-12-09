@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Checker Monitor · RTX 5090 FE Tracker</title>
   <meta name="description" content="See Railway checker activity and GitHub Actions runs for the RTX 5090 Founders Edition tracker.">
-  <link rel="stylesheet" href="assets/styles.css?v=check-orchestration-1">
-  <link rel="stylesheet" href="assets/monitor.css?v=check-orchestration-1">
+  <link rel="stylesheet" href="assets/styles.css?v=check-dataset-1">
+  <link rel="stylesheet" href="assets/monitor.css?v=check-dataset-1">
 </head>
 <body>
   <div class="page">
@@ -38,7 +38,8 @@
         <div class="monitor-stats">
           <article class="card monitor-stat"><span class="stat-label">Checks since start</span><strong id="railway-count">—</strong><small id="check-breakdown">By caller: —</small><small id="railway-start">Process start: —</small></article>
           <article class="card monitor-stat"><span class="stat-label">Last retailer check</span><strong class="stat-time" id="railway-last">—</strong><small id="railway-age">Waiting for first check</small></article>
-          <article class="card monitor-stat"><span class="stat-label">Checks reused by GitHub</span><strong id="github-reused">—</strong><small>Requests answered from a check already made by Railway</small></article>
+          <article class="card monitor-stat"><span class="stat-label">Dataset commits from Railway</span><strong id="dataset-count">—</strong><small id="dataset-config">Checking commit configuration…</small><small id="dataset-last">Most recent commit: —</small></article>
+          <article class="card monitor-stat"><span class="stat-label">Checks reused by GitHub</span><strong id="github-reused">—</strong><small>Workflow runs served from a recent observation</small></article>
         </div>
         <div class="card monitor-table-wrap">
           <h3 class="ref-title">Recent Railway activity</h3>
@@ -52,12 +53,12 @@
           <a class="section-meta" href="https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/actions/workflows/check-stock.yml" target="_blank" rel="noopener noreferrer">Open all runs ↗</a></div>
         <div class="card monitor-table-wrap">
           <div class="table-scroll"><table class="monitor-table"><thead><tr><th>Started</th><th>Run</th><th>Status</th><th>Duration</th><th>Details</th></tr></thead><tbody id="github-runs"><tr><td colspan="5">Loading GitHub Actions history…</td></tr></tbody></table></div>
-          <p class="table-note" id="github-note">GitHub’s public Actions API supplies the run history. Open a run to see its step summary and retailer results.</p>
+          <p class="table-note" id="github-note">GitHub’s public Actions API supplies the run history. Open a run to see its step summary and retailer results. <a id="today-dataset" href="data/check-history/" target="_blank" rel="noopener noreferrer">Today’s check dataset ↗</a></p>
         </div>
       </section>
     </main>
     <footer class="site-footer"><span>Availability is only confirmed by the retailer validation rules.</span><div class="footer-links"><a href="index.html">Tracker</a><a href="how-it-works.html">How it works</a><a href="docs/backend.md">Backend docs</a></div></footer>
   </div>
-  <script src="assets/monitor.js?v=check-orchestration-1"></script>
+  <script src="assets/monitor.js?v=check-dataset-1"></script>
 </body>
 </html>
