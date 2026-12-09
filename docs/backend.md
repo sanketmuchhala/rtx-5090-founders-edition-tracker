@@ -11,7 +11,7 @@ static or scheduled, not a running server.
 |---|---|---|
 | FastAPI backend (`api/app.py`) | Railway, auto-deploys on push to `main` | Serves status / restocks / forecast / daily series; live `/api/check`; baseline forecast refresh |
 | Static site (`index.html`) | GitHub Pages | The public tracker page; fetches this API first (`assets/app.js`), falls back to `data/last-check.json` in the repo |
-| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Checks both retailer offers, updates `data/last-check.json`, opens an issue on a detected restock |
+| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min | Checks the four tracked retailer listings, updates `data/last-check.json`, opens an issue on a detected restock |
 | TimesFM forecast (`data/timesfm-forecast.csv`) | One-off run on a dev machine | TimesFM 2.5 output, frozen in the repo. **Not** re-run live — see below |
 
 ## Frontend wiring — how GitHub Pages connects to Railway
@@ -58,7 +58,7 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |
-| `/api/check` | GET | Checks the Best Buy offer and purchase control for SKU 6614151 and the NVIDIA US FE inventory service for NVGFT590. Positive results require two reads at exact MSRP. Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
+| `/api/check` | GET | Checks the Best Buy offer and purchase control for SKU 6614151 and the NVIDIA US FE inventory service for NVGFT590. Newegg and Walmart checks match the catalog item, FE model, new condition, direct seller and USD offer. Positive results require two reads at exact MSRP. Per-retailer `sold_out` / `in_stock` / `unknown` + price. Cached 60s. Never buys, never checks out. A blocked or ambiguous page returns `unknown`, never a false in-stock. |
 | `/api/forecast/refresh` | POST | Recomputes **forecast-v3** (pure Python: Beta-smoothed weekday rate over a trailing 90-day window x holiday factor, on the online series, from the daily CSV, next 30 days from the last data date). Returns the rows with per-day Wilson 95% confidence intervals, expected events in 30 days, best day, top 3 action windows, and weekday rates. Labelled as a **lower-bound estimate, not a schedule**, and includes the v1/v2/v3 backtest summary. Reports whether `timesfm` is installed, but does not run TimesFM live. |
 | `/api/forecast/evaluate` | GET | Walk-forward backtest, **v1 vs v2 vs v3**, against the 677-day daily series (pure Python, no ML download), on both the all-64-event and online-only targets. See "Forecast evaluation" below. |
 | `/api/partner` | GET | `data/partner-availability.csv` as a JSON list — partner-card availability, a separate series. Tested as a predictor and rejected (see `docs/forecast.md`). |

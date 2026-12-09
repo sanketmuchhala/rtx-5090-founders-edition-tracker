@@ -7,16 +7,22 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from http.client import HTTPException
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 BEST_BUY_URL = ("https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-"
                 "32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151")
 NVIDIA_URL = ("https://marketplace.nvidia.com/en-us/consumer/graphics-cards/"
               "geforce-rtx-5090-founders-edition/")
 INVENTORY_URL = "https://api.store.nvidia.com/partner/v1/feinventory?status=1&skus=NVGFT590&locale=US"
-URLS = {"nvidia": NVIDIA_URL, "best_buy": BEST_BUY_URL}
-SKUS = {"nvidia": "NVGFT590", "best_buy": "6614151"}
-MSRP = {"nvidia": 1999.00, "best_buy": 1999.99}
+NEWEGG_URL = ("https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-"
+              "geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4")
+WALMART_URL = "https://www.walmart.com/ip/15176552726"
+FE_MODEL = "900-1G144-2530-000"
+URLS = {"nvidia": NVIDIA_URL, "best_buy": BEST_BUY_URL, "newegg": NEWEGG_URL, "walmart": WALMART_URL}
+NAMES = {"nvidia": "NVIDIA Marketplace", "best_buy": "Best Buy", "newegg": "Newegg", "walmart": "Walmart"}
+SKUS = {"nvidia": "NVGFT590", "best_buy": "6614151", "newegg": "1FT-0004-008V4", "walmart": "15176552726"}
+MSRP = {"nvidia": (1999.00,), "best_buy": (1999.99,), "newegg": (1999.00, 1999.99), "walmart": (1999.00, 1999.99)}
+DIRECT_SELLERS = {"newegg": {"newegg", "newegg.com"}, "walmart": {"walmart", "walmart.com"}}
 MAX_AGE_SECONDS = 120
 
 
@@ -28,6 +34,8 @@ def fetch(url):
                 or target.netloc != urlsplit(url).netloc
                 or (url == BEST_BUY_URL and not re.search(r"(?:^|/)6614151(?:\.p)?/?$", target.path)
                     and not target.path.rstrip("/").endswith("/J3GWYHGPCP"))
+                or (url in (NEWEGG_URL, WALMART_URL)
+                    and target.path.rstrip("/").split("/")[-1] != urlsplit(url).path.split("/")[-1])
                 or int(response.headers.get("Age", 0)) >= MAX_AGE_SECONDS):
             raise ValueError("unexpected or stale retailer response")
         return response.read().decode("utf-8")
@@ -35,7 +43,7 @@ def fetch(url):
 
 def at_msrp(key, value):
     try:
-        return Decimal(str(value)) == Decimal(str(MSRP[key]))
+        return any(Decimal(str(value)) == Decimal(str(price)) for price in MSRP[key])
     except InvalidOperation:
         return False
 
@@ -67,9 +75,12 @@ def nvidia_status(body):
 
 class ProductMarkup(HTMLParser):
     """Read product offers and the purchase button bound to the tracked SKU."""
-    def __init__(self):
+    def __init__(self, *, walmart=False):
         super().__init__()
         self.blocks = []
+        self.walmart = walmart
+        self.page_state = None
+        self.collect_state = False
         self.collect = False
         self.button_states = set()
         self.button_text = None
@@ -79,6 +90,7 @@ class ProductMarkup(HTMLParser):
         attrs = dict(attrs)
         if tag == "script":
             self.collect = attrs.get("type") == "application/ld+json"
+            self.collect_state = self.walmart and attrs.get("id") == "__NEXT_DATA__"
         if tag == "button" and attrs.get("data-sku-id") == SKUS["best_buy"]:
             self.button_text = []
             self.button_enabled = ("disabled" not in attrs and "hidden" not in attrs
@@ -94,22 +106,25 @@ class ProductMarkup(HTMLParser):
             self.button_text = None
         if tag == "script":
             self.collect = False
+            self.collect_state = False
 
     def handle_data(self, data):
         if self.button_text is not None:
             self.button_text.append(data)
         if self.collect:
             self.blocks.append(json.loads(data))
+        if self.collect_state:
+            self.page_state = json.loads(data)
 
 
-def products(node):
+def products(node, sku):
     if isinstance(node, list):
         for item in node:
-            yield from products(item)
+            yield from products(item, sku)
     elif isinstance(node, dict):
-        if node.get("@type") == "Product" and str(node.get("sku")) == SKUS["best_buy"]:
+        if node.get("@type") == "Product" and str(node.get("sku")) == sku:
             yield node
-        yield from products(node.get("@graph"))
+        yield from products(node.get("@graph"), sku)
 
 
 def best_buy_status(body):
@@ -117,7 +132,7 @@ def best_buy_status(body):
     parser.feed(body)
     parser.close()
     states = set()
-    for product in products(parser.blocks):
+    for product in products(parser.blocks, SKUS["best_buy"]):
         offers = product.get("offers", [])
         for offer in offers if isinstance(offers, list) else [offers]:
             if not isinstance(offer, dict) or offer.get("@type") != "Offer":
@@ -143,18 +158,100 @@ def best_buy_status(body):
     return "unknown"
 
 
+def walmart_buy_box(page):
+    """Follow only the selected offer, never recommendations or alternative sellers."""
+    record = page
+    for field in ("props", "pageProps", "initialData", "data", "product"):
+        if not isinstance(record, dict) or field not in record:
+            return "unknown", None
+        record = record[field]
+    if not isinstance(record, dict) or str(record.get("usItemId")) != SKUS["walmart"]:
+        return "unknown", None
+    if (str(record.get("sellerDisplayName")).casefold() not in DIRECT_SELLERS["walmart"]
+            or record.get("sellerType") != "INTERNAL" or record.get("conditionType") != "New"):
+        return "unknown", None
+    if record.get("availabilityStatus") == "OUT_OF_STOCK":
+        return "sold_out", None
+    info = record.get("priceInfo")
+    price = info.get("currentPrice") if isinstance(info, dict) else None
+    if (record.get("availabilityStatus") == "IN_STOCK" and record.get("orderable") is True
+            and isinstance(price, dict) and price.get("currencyUnit") == "USD"
+            and at_msrp("walmart", price.get("price"))):
+        return "in_stock", float(price["price"])
+    return "unknown", None
+
+
+def direct_store_offer(key, body):
+    """A single first-party Offer on the exact catalog item, at its observed price."""
+    parser = ProductMarkup(walmart=key == "walmart")
+    parser.feed(body)
+    parser.close()
+    observations = set()
+    for product in products(parser.blocks, SKUS[key]):
+        if FE_MODEL not in (product.get("mpn"), product.get("model")):
+            continue
+        offers = product.get("offers", [])
+        for offer in offers if isinstance(offers, list) else [offers]:
+            if not isinstance(offer, dict) or offer.get("@type") != "Offer":
+                continue
+            seller = offer.get("seller")
+            if isinstance(seller, dict):
+                seller = seller.get("name")
+            if not isinstance(seller, str) or seller.casefold() not in DIRECT_SELLERS[key]:
+                continue
+            if str(offer.get("sku", SKUS[key])) != SKUS[key]:
+                continue
+            condition = offer.get("itemCondition")
+            if condition not in ("https://schema.org/NewCondition", "http://schema.org/NewCondition"):
+                continue
+            # Marketplace pages can contain several prices or links. Never borrow
+            # a price from an aggregate, a different offer, or a seller's list price.
+            link = offer.get("url")
+            if link:
+                target = urlsplit(urljoin(URLS[key], link))
+                if (target.scheme != "https" or target.netloc != urlsplit(URLS[key]).netloc
+                        or target.path.rstrip("/").split("/")[-1] != SKUS[key]):
+                    continue
+            availability = offer.get("availability")
+            price = offer.get("price")
+            if availability in ("https://schema.org/OutOfStock", "http://schema.org/OutOfStock"):
+                observations.add(("sold_out", None))
+            elif (availability in ("https://schema.org/InStock", "http://schema.org/InStock")
+                  and offer.get("priceCurrency") == "USD" and at_msrp(key, price)):
+                observations.add(("in_stock", float(price)))
+            else:
+                observations.add(("unknown", None))
+    # Walmart's selected buy box can differ from the SEO offer. Require agreement
+    # whenever the page supplies both, including when the selected seller is a reseller.
+    if parser.page_state is not None:
+        observations.add(walmart_buy_box(parser.page_state))
+        if not any(FE_MODEL in (row.get("mpn"), row.get("model"))
+                   for row in products(parser.blocks, SKUS[key])):
+            return "unknown", None
+    return observations.pop() if len(observations) == 1 else ("unknown", None)
+
+
+def read_offer(key):
+    if key == "nvidia":
+        status = nvidia_status(fetch(INVENTORY_URL))
+    elif key == "best_buy":
+        status = best_buy_status(fetch(BEST_BUY_URL))
+    else:
+        return direct_store_offer(key, fetch(URLS[key]))
+    return status, MSRP[key][0] if status == "in_stock" else None
+
+
 def check_retailer(key):
-    url, classify = (INVENTORY_URL, nvidia_status) if key == "nvidia" else (BEST_BUY_URL, best_buy_status)
     result = {"status": "unknown", "sku": SKUS[key], "url": URLS[key], "price_usd": None,
               "verified": False, "detail": "No conclusive first-party offer"}
     try:
-        status = classify(fetch(url))
+        status, price = read_offer(key)
         if status == "in_stock":
-            if classify(fetch(url)) != status:
+            if read_offer(key) != (status, price):
                 result["detail"] = "Retailer did not confirm the offer on recheck"
                 return result
-            result.update(verified=True, price_usd=MSRP[key], currency="USD",
-                          evidence_url=url, detail="First-party offer at US MSRP confirmed twice")
+            result.update(verified=True, price_usd=price, currency="USD", seller=NAMES[key],
+                          evidence_url=INVENTORY_URL if key == "nvidia" else URLS[key], detail="First-party offer at US MSRP confirmed twice")
         elif status == "sold_out":
             result["detail"] = "Retailer reports this SKU is out of stock"
         result["status"] = status
@@ -165,7 +262,7 @@ def check_retailer(key):
 
 def check_all():
     checked_at = datetime.now(timezone.utc).isoformat()
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=len(URLS)) as pool:
         offers = dict(zip(URLS, pool.map(check_retailer, URLS)))
     return {"checked_at": checked_at, **offers}
 
@@ -181,5 +278,6 @@ def verified_snapshot(snapshot, key):
     return (0 <= age < MAX_AGE_SECONDS and snapshot.get(key) == "in_stock"
             and isinstance(item, dict) and item.get("verified") is True and item.get("status") == "in_stock"
             and item.get("sku") == SKUS[key] and item.get("currency") == "USD"
-            and item.get("price_usd") == snapshot.get(f"price_{key}_usd") == MSRP[key]
-            and item.get("evidence_url") == (INVENTORY_URL if key == "nvidia" else BEST_BUY_URL))
+            and item.get("price_usd") == snapshot.get(f"price_{key}_usd") in MSRP[key]
+            and (key not in DIRECT_SELLERS or item.get("seller") == NAMES[key])
+            and item.get("evidence_url") == (INVENTORY_URL if key == "nvidia" else URLS[key]))

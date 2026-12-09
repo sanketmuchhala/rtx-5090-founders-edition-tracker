@@ -4,7 +4,14 @@
   const API_BASE = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
   const API_ENABLED = true;
 
-  const EMPTY_CHECK = {last_checked: null, best_buy: "unknown", nvidia: "unknown"};
+  const retailers = [
+    {key: "best_buy", id: "bb", name: "Best Buy", sku: "6614151", prices: [1999.99]},
+    {key: "nvidia", id: "nv", name: "NVIDIA Marketplace", sku: "NVGFT590", prices: [1999]},
+    {key: "newegg", id: "ne", name: "Newegg", sku: "1FT-0004-008V4", prices: [1999, 1999.99], checkSeller: true},
+    {key: "walmart", id: "wm", name: "Walmart", sku: "15176552726", prices: [1999, 1999.99], checkSeller: true},
+  ];
+  const EMPTY_CHECK = Object.fromEntries(retailers.map(({key}) => [key, "unknown"]));
+  EMPTY_CHECK.last_checked = null;
   const MAX_AGE_MS = 120_000;
 
   const FALLBACK_RESTOCKS = [
@@ -367,8 +374,10 @@
 
   function renderCheckStatus(data) {
     state.lastCheck = data;
-    applyRetailerStatus("bb", data.best_buy, data.price_best_buy_usd, "$1,999.99");
-    applyRetailerStatus("nv", data.nvidia, data.price_nvidia_usd, "$1,999.00");
+    for (const {key, id, prices} of retailers) {
+      const target = prices.map(price => formatUSD(price)).join(" or ");
+      applyRetailerStatus(id, data[key], data[`price_${key}_usd`], target);
+    }
 
     const ts = formatTimestamp(data.last_checked);
     const checkedEl = document.getElementById("last-checked");
@@ -379,19 +388,17 @@
     const banner = document.getElementById("global-banner");
     const titleEl = document.getElementById("banner-title");
     const subEl = document.getElementById("banner-sub");
-    const anyInStock = data.best_buy === "in_stock" || data.nvidia === "in_stock";
-    const anyUnknown = data.best_buy === "unknown" || data.nvidia === "unknown";
+    const available = retailers.filter(({key}) => data[key] === "in_stock");
+    const anyUnknown = retailers.some(({key}) => data[key] === "unknown");
 
     if (banner) {
       banner.classList.remove("state-instock", "state-soldout", "state-unknown");
-      if (anyInStock) {
+      if (available.length) {
         banner.classList.add("state-instock");
-        const where = [
-          data.best_buy === "in_stock" ? "Best Buy ($1,999.99)" : null,
-          data.nvidia === "in_stock" ? "NVIDIA Marketplace ($1,999.00)" : null,
-        ].filter(Boolean).join(" & ");
+        const where = available.map(({key, name}) =>
+          `${name} (${formatUSD(data[`price_${key}_usd`])})`).join(" & ");
         titleEl.textContent = `In Stock at MSRP — ${where}`;
-        subEl.textContent = "The retailer confirmed the Founders Edition offer and price on two checks.";
+        subEl.textContent = "The retailer confirmed its direct offer twice. Prices are before applicable sales tax.";
         document.title = "In Stock — RTX 5090 FE Status";
       } else if (anyUnknown) {
         banner.classList.add("state-unknown");
@@ -400,8 +407,8 @@
         document.title = "RTX 5090 Founders Edition Status";
       } else {
         banner.classList.add("state-soldout");
-        titleEl.textContent = "All Official Retailers Sold Out";
-        subEl.textContent = "Monitoring Best Buy (SKU 6614151) and NVIDIA Marketplace at $1,999 MSRP every 15 minutes.";
+        titleEl.textContent = "All Tracked Retailers Sold Out";
+        subEl.textContent = "Monitoring new Founders Edition cards at US retail price before applicable sales tax.";
         document.title = "RTX 5090 Founders Edition Status";
       }
     }
@@ -661,12 +668,13 @@
   function normalizeStatusPayload(raw, live) {
     const timestamp = live ? raw.checked_at : raw.last_checked;
     const result = {...EMPTY_CHECK, last_checked: timestamp || null};
-    for (const [key, sku, msrp] of [["best_buy", "6614151", 1999.99], ["nvidia", "NVGFT590", 1999]]) {
+    for (const {key, sku, prices, name, checkSeller} of retailers) {
       const item = raw[key];
       if (!fresh(timestamp)) continue;
       if ((item?.status ?? item) === "sold_out") result[key] = "sold_out";
       if (live && item?.status === "in_stock" && item.verified === true &&
-          item.sku === sku && item.currency === "USD" && item.price_usd === msrp) {
+          item.sku === sku && item.currency === "USD" && prices.includes(item.price_usd) &&
+          (!checkSeller || item.seller === name)) {
         result[key] = "in_stock";
         result[`price_${key}_usd`] = item.price_usd;
       }

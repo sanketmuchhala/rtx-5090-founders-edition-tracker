@@ -2,23 +2,19 @@
 
 Tracker for the **NVIDIA GeForce RTX 5090 Founders Edition 32 GB** at MSRP
 **$1,999** — restock history, a TimesFM forecast, and live status.
-**Best Buy + NVIDIA Marketplace only. No partner cards, no marketplace
-scalpers, no used cards.**
+The tracker checks original US product pages for new cards sold by the retailer.
+Prices are before applicable sales tax.
 
-> **Current status (last checked 2026-12-07 11:28 MST): sold out at both
-> retailers.** Best Buy $1,999.99 · NVIDIA Marketplace $1,999.00.
-> Live status: https://sanketmuchhala.github.io/rtx-5090-founders-edition-tracker/
+[Live tracker](https://sanketmuchhala.com/rtx-5090-founders-edition-tracker/)
 
-## Where to buy (the only two official FE sellers in the US)
+## Retailer listings monitored
 
-| Retailer | Product | Price | Link |
+| Retailer | Product | Alert price before tax | Link |
 |---|---|---|---|
 | Best Buy | GeForce RTX 5090 Founders Edition 32 GB, SKU 6614151, sold by Best Buy | $1,999.99 | https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151 |
 | NVIDIA Marketplace | GeForce RTX 5090 Founders Edition, fulfilled by NVIDIA | $1,999.00 | https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/ |
-
-Do **not** pay $6,500+ for a partner card or a marketplace listing and call
-it MSRP — the cheapest new RTX 5090 on Dec 1, 2026 was $6,499.99 (Newegg,
-Gigabyte Gaming OC), about 3.3x MSRP.
+| Newegg | FE model 900-1G144-2530-000, item 1FT-0004-008V4, sold by Newegg | $1,999.00 or $1,999.99 | https://www.newegg.com/p/1FT-0004-008V4 |
+| Walmart | FE model 900-1G144-2530-000, item 15176552726, sold by Walmart | $1,999.00 or $1,999.99 | https://www.walmart.com/ip/15176552726 |
 
 ## What is in this repo
 
@@ -104,7 +100,13 @@ never buys, never checks out, never touches payment. See `docs/auto-buy.md`.
 an active US inventory record for NVGFT590 at $1,999 with a first-party purchase
 link. Best Buy must show its own new, in-stock USD offer for SKU 6614151 at
 $1,999.99 and an enabled purchase button for that SKU. A second fetch must
-confirm a positive. Missing evidence yields `unknown`.
+confirm a positive. The tracker also watches the standalone FE listings at
+[Newegg](https://www.newegg.com/p/1FT-0004-008V4) and
+[Walmart](https://www.walmart.com/ip/15176552726). Each must publish its own
+new offer for model 900-1G144-2530-000 on the tracked item at $1,999.00 or
+$1,999.99 USD before applicable sales tax. Marketplace sellers, aggregate
+prices and incomplete offers cannot trigger an alert. The retailer determines
+tax at checkout. Missing evidence yields `unknown`.
 
 The workflow saves the observations in `data/last-check.json` and uses fresh
 evidence to log and alert on the first verified observation per retailer per UTC

@@ -15,7 +15,7 @@
     <header class="site-header">
       <div class="site-brand">
         <h1 class="site-title">RTX 5090 Founders Edition Status</h1>
-        <p class="site-subtitle">32 GB GDDR7 at $1,999 MSRP &middot; Official retail listings only (no partner cards, no scalpers)</p>
+        <p class="site-subtitle">New 32 GB Founders Edition &middot; $1,999 or $1,999.99 before applicable sales tax &middot; Sold directly by the retailer</p>
       </div>
       <div class="header-actions">
         <button id="btn-check" class="btn" type="button" title="Run a live check via Railway API (cached 60s)">Check now</button>
@@ -30,7 +30,7 @@
           <span class="status-dot" aria-hidden="true"></span>
           <div>
             <h2 id="banner-title" class="banner-title">Checking retailer availability</h2>
-            <p id="banner-sub" class="banner-sub">Monitoring Best Buy (SKU 6614151) and NVIDIA Marketplace at $1,999 MSRP every 15 minutes.</p>
+            <p id="banner-sub" class="banner-sub">Checking NVIDIA, Best Buy, Newegg and Walmart for direct retail offers.</p>
           </div>
         </div>
         <div class="banner-meta">
@@ -43,7 +43,7 @@
       <section class="section" aria-label="Retailer availability">
         <div class="section-head">
           <h2 class="section-title">Retailer Availability</h2>
-          <span class="section-meta">Last 90 days &middot; hover any day bar to inspect</span>
+          <span class="section-meta">90-day history for Best Buy and NVIDIA</span>
         </div>
 
         <div class="card">
@@ -85,6 +85,22 @@
               <span>Today</span>
             </div>
             <div id="nv-readout" class="uptime-readout"></div>
+          </div>
+
+          <div class="component-row-compact">
+            <div class="component-name-group">
+              <span class="component-name">Newegg</span>
+              <span class="component-detail"><span id="ne-price">Target $1,999 or $1,999.99</span> &middot; Sold by Newegg only &middot; <a href="https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
+            </div>
+            <span id="ne-status" class="component-status status-unknown">Unknown</span>
+          </div>
+
+          <div class="component-row-compact">
+            <div class="component-name-group">
+              <span class="component-name">Walmart</span>
+              <span class="component-detail"><span id="wm-price">Target $1,999 or $1,999.99</span> &middot; Sold by Walmart only &middot; <a href="https://www.walmart.com/ip/15176552726" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
+            </div>
+            <span id="wm-status" class="component-status status-unknown">Unknown</span>
           </div>
 
           <!-- Monitor / API health row -->
@@ -195,6 +211,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=verified-stock-1"></script>
+  <script src="assets/app.js?v=direct-sellers-1"></script>
 </body>
 </html>

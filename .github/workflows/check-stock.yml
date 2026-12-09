@@ -26,25 +26,23 @@ jobs:
           python3 - <<'PY'
           import csv, datetime, json, os
           from pathlib import Path
-          from api.stock import verified_snapshot
+          from api.stock import NAMES, URLS, verified_snapshot
           last = json.loads(Path("data/last-check.json").read_text())
           today = datetime.date.today().isoformat()
           rows = list(csv.DictReader(open("data/rtx-5090-fe-restocks.csv")))
           seen = {(r["date"], r["retailer"]) for r in rows}
           found = []
-          for key, retailer, price in [
-              ("best_buy", "Best Buy", "1999.99"),
-              ("nvidia", "NVIDIA Marketplace", "1999.0"),
-          ]:
+          for key, retailer in NAMES.items():
               if verified_snapshot(last, key) and (today, retailer) not in seen:
-                  found.append({"retailer": retailer, "price_usd": price})
+                  found.append({"retailer": retailer, "price_usd": last[f"price_{key}_usd"],
+                                "url": URLS[key], "key": key})
           if found:
               # Append one row per newly in-stock retailer.
               with open("data/rtx-5090-fe-restocks.csv", "a", newline="") as f:
                   w = csv.writer(f)
-                  for i, item in enumerate(found):
+                  for item in found:
                       w.writerow([
-                          f"GH-{today}-{i+1}", today, "", "", "", "",
+                          f"GH-{today}-{item['key']}", today, "", "", "", "",
                           datetime.date.today().strftime("%A"),
                           item["retailer"], item["price_usd"], "USD",
                           "detected by automated check", "unknown",
@@ -69,12 +67,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FOUND: ${{ steps.detect.outputs.found }}
         run: |
-          echo "$FOUND" | python3 -c "
+          python3 - <<'PYTHON'
           import json, os, subprocess
-          for item in json.loads(os.environ['FOUND']):
-              r = item['retailer']; p = item['price_usd']
-              subprocess.run(['gh', 'issue', 'create',
-                  '--title', f'RESTOCK DETECTED: RTX 5090 FE at {r} \${p}',
-                  '--body', f'Automated check found the RTX 5090 Founders Edition in stock on two retailer checks at {r} for \${p} on the retailer page.\n\nVerify on the retailer page before buying — this is a tracker report, not a confirmed purchase.\n\nBest Buy: https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151\nNVIDIA: https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/'],
+          for item in json.loads(os.environ["FOUND"]):
+              retailer = item["retailer"]
+              price = f"${item['price_usd']:,.2f}"
+              subprocess.run(["gh", "issue", "create",
+                  "--title", f"RESTOCK DETECTED: RTX 5090 FE at {retailer} {price}",
+                  "--body", f"{retailer} confirmed its own RTX 5090 Founders Edition offer twice at {price} before applicable sales tax.\n\n{item['url']}"],
                   check=True)
-          "
+          PYTHON

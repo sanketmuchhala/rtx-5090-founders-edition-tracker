@@ -64,3 +64,17 @@ test("snapshot, forecast, legacy flags and invalid live offers cannot trigger th
     if (!live) assert.match(page.read("api-source"), /snapshot/i);
   }
 });
+
+test("marketplace alerts require the direct seller and report its observed price", async () => {
+  for (const [key, id, name, sku] of [
+    ["newegg", "ne", "Newegg", "1FT-0004-008V4"], ["walmart", "wm", "Walmart", "15176552726"],
+  ]) {
+    for (const [seller, price, expected] of [[name, 1999, "In Stock"], [name, 1999.99, "In Stock"],
+      ["Marketplace seller", 1999, "Unknown"], [name, 2999, "Unknown"]]) {
+      const page = await dashboard({checked_at: checkedAt, nvidia: "unknown", best_buy: "unknown",
+        [key]: {...offer, sku, seller, price_usd: price}});
+      assert.equal(page.read(id + "-status"), expected);
+      if (expected === "In Stock") assert.ok(page.read("banner-title").includes(name));
+    }
+  }
+});

@@ -97,13 +97,13 @@ def status():
     if data is None:
         data = {
             "last_checked": None,
-            "best_buy": "unknown",
-            "nvidia": "unknown",
-            "price_best_buy_usd": 1999.99,
-            "price_nvidia_usd": 1999.0,
+            **dict.fromkeys(URLS, "unknown"),
+            **{f"price_{key}_usd": None for key in URLS},
             "source": "none",
         }
     for key in URLS:
+        data.setdefault(key, "unknown")
+        data.setdefault(f"price_{key}_usd", None)
         if data.get(key) == "in_stock" and not verified_snapshot(data, key):
             data[key] = "unknown"
             data[f"price_{key}_usd"] = None
