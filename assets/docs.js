@@ -2,7 +2,7 @@
   "use strict";
 
   const docs = {
-    overview: { title: "Tracker overview", path: "README.md" },
+    overview: { title: "Project overview", path: "README.md" },
     backend: { title: "API and backend", path: "docs/backend.md" },
     scheduling: { title: "Check schedule", path: "docs/check-scheduling.md" },
     dataset: { title: "Dataset and sources", path: "docs/dataset.md" },
