@@ -166,6 +166,17 @@ code {
   cursor: wait;
 }
 
+.btn.is-loading::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: loading-spin 700ms linear infinite;
+}
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+
 .btn-quiet {
   border-color: var(--border);
   color: var(--text-secondary);
@@ -228,6 +239,10 @@ code {
   background: var(--amber);
 }
 
+.status-banner.is-loading .status-dot,
+.status-banner.is-checking .status-dot { animation: status-pulse 1.15s ease-in-out infinite; }
+@keyframes status-pulse { 50% { opacity: .35; transform: scale(.76); } }
+
 .banner-title {
   margin: 0;
   font-size: 16px;
@@ -274,6 +289,13 @@ code {
   font-size: 12.5px;
   color: var(--text-muted);
 }
+
+.section-reveal-ready main > .section {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 420ms ease, transform 420ms cubic-bezier(.2,.75,.25,1);
+}
+.section-reveal-ready main > .section.is-visible { opacity: 1; transform: translateY(0); }
 
 /* Status Components Card (90-day uptime-bar pattern) */
 .card {
@@ -488,6 +510,24 @@ code {
   border-bottom: 1px solid var(--border);
 }
 
+.forecast-bars.is-loading {
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 8px;
+}
+.forecast-skeleton-bar {
+  display: block;
+  height: 30%;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(100deg, var(--surface-subtle) 15%, #e9edf2 40%, var(--surface-subtle) 65%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.35s ease-in-out infinite;
+}
+.forecast-skeleton-bar:nth-child(3n) { height: 55%; }
+.forecast-skeleton-bar:nth-child(4n) { height: 76%; }
+.forecast-skeleton-bar:nth-child(5n) { height: 42%; }
+.forecast-readout.is-loading { color: var(--text-muted); }
+.forecast-readout-placeholder { display: inline-block; width: min(360px, 80%); }
+
 .fbar-col {
   height: 100%;
   display: flex;
@@ -501,7 +541,10 @@ code {
   border-radius: 2px 2px 0 0;
   background: var(--bar-neutral);
   transition: background 0.12s ease, opacity 0.12s ease;
+  transform-origin: bottom;
+  animation: forecast-bar-rise 420ms var(--bar-delay, 0ms) both cubic-bezier(.2,.75,.25,1);
 }
+@keyframes forecast-bar-rise { from { transform: scaleY(.04); } to { transform: scaleY(1); } }
 
 .fbar-col.is-peak .fbar-fill {
   background: var(--green-bar);
@@ -802,6 +845,38 @@ code {
   padding: 4px 18px;
 }
 
+.retailer-details.is-loading { gap: 0; }
+.retailer-skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) 110px 180px minmax(190px, 1.2fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  border-bottom: 1px solid var(--border);
+}
+.retailer-skeleton-row i {
+  display: block;
+  height: 12px;
+  max-width: 170px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--surface-subtle) 15%, #e9edf2 40%, var(--surface-subtle) 65%);
+  background-size: 220% 100%;
+  animation: skeleton-sweep 1.35s ease-in-out infinite;
+}
+.retailer-skeleton-row i:nth-child(2) { width: 64px; height: 24px; }
+.retailer-skeleton-row i:nth-child(3) { width: 126px; }
+.retailer-skeleton-row i:nth-child(4) { width: 84%; }
+@keyframes skeleton-sweep { to { background-position: -220% 0; } }
+.retailer-details.is-refreshing::after {
+  content: "Refreshing retailer offers…";
+  display: block;
+  padding: 9px 18px 13px;
+  color: var(--text-muted);
+  font-size: 11px;
+  animation: refresh-fade 1.1s ease-in-out infinite alternate;
+}
+@keyframes refresh-fade { to { opacity: .48; } }
+
 .section-description { color: var(--text-secondary); font-size: 13px; line-height: 1.55; max-width: 760px; margin: 7px 0 0; }
 .official-models { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; border-top: 1px solid var(--border); }
 .official-model { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 14px 0; border-bottom: 1px solid var(--border); transition: background-color 180ms ease, transform 180ms ease; animation: model-row-enter 280ms both ease-out; }
@@ -821,11 +896,6 @@ code {
 .official-model small { grid-column: 1 / -1; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
 .section-footnote { color: var(--text-muted); font-size: 11px; line-height: 1.55; margin: 12px 0 0; }
 
-@media (prefers-reduced-motion: reduce) {
-  .official-model { animation: none; transition: none; }
-  .official-model:hover, .official-model:focus-within, .official-model:active { transform: none; }
-}
-
 .retailer-detail-row {
   display: grid;
   grid-template-columns: minmax(170px, 1fr) 110px 180px minmax(190px, 1.2fr);
@@ -833,7 +903,13 @@ code {
   align-items: center;
   min-height: 76px;
   border-bottom: 1px solid var(--border);
+  animation: retailer-row-enter 360ms both cubic-bezier(.2,.75,.25,1);
 }
+
+.retailer-detail-row:nth-child(2) { animation-delay: 45ms; }
+.retailer-detail-row:nth-child(3) { animation-delay: 90ms; }
+.retailer-detail-row:nth-child(4) { animation-delay: 135ms; }
+@keyframes retailer-row-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
 .retailer-detail-row:last-child { border-bottom: 0; }
 
@@ -851,6 +927,9 @@ code {
 @media (max-width: 680px) {
   .retailer-details { padding: 0 14px; }
   .retailer-detail-row { grid-template-columns: 1fr auto; gap: 8px 12px; padding: 13px 0; }
+  .retailer-skeleton-row { grid-template-columns: minmax(0, 1fr) 82px; gap: 8px 12px; min-height: 76px; padding: 12px 0; }
+  .retailer-skeleton-row i:nth-child(3) { grid-column: 1; }
+  .retailer-skeleton-row i:nth-child(4) { grid-column: 1 / -1; }
   .official-models { grid-template-columns: 1fr; }
   .official-model { grid-template-columns: minmax(0, 1fr) auto; }
   .official-price { font-size: 12px; }
@@ -858,4 +937,13 @@ code {
   .retailer-detail-row .retailer-badge { grid-column: 2; grid-row: 1; }
   .retailer-price { grid-column: 1; }
   .retailer-observation { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .official-model { animation: none; transition: none; }
+  .official-model:hover, .official-model:focus-within, .official-model:active { transform: none; }
+  .btn.is-loading::before, .status-banner.is-loading .status-dot, .status-banner.is-checking .status-dot,
+  .retailer-skeleton-row i, .forecast-skeleton-bar, .retailer-details.is-refreshing::after { animation: none; }
+  .retailer-detail-row, .fbar-fill { animation: none; }
+  .section-reveal-ready main > .section { opacity: 1; transform: none; transition: none; }
 }

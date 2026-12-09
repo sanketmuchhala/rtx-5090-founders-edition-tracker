@@ -380,19 +380,23 @@
     }
 
     const detailList = document.getElementById("retailer-details");
-    if (detailList) detailList.innerHTML = retailers.map(({key, id, name}) => {
-      const detail = data.details?.[key];
-      const observation = detail?.status_label || (data[key] === "unknown" ? "No recent retailer response" : "Status reported");
-      const checked = detail?.checked_at ? formatTimestamp(detail.checked_at).exact : "Check time unavailable";
-      const price = data[`price_${key}_usd`] == null ? "Target price shown on product page" : formatUSD(data[`price_${key}_usd`]);
-      const links = {best_buy: "https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151", nvidia: "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/", newegg: "https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4", walmart: "https://www.walmart.com/ip/15176552726"};
-      return `<article class="retailer-detail-row">
-        <div class="retailer-main"><strong>${escapeHTML(name)}</strong><a href="${links[key]}" target="_blank" rel="noopener noreferrer">Open listing ↗</a></div>
-        <span class="retailer-badge ${escapeHTML(data[key])}">${escapeHTML(data[key].replace("_", " "))}</span>
-        <span class="retailer-price">${escapeHTML(price)}</span>
-        <div class="retailer-observation"><span>${escapeHTML(observation)}</span><time>${escapeHTML(checked)}</time></div>
-      </article>`;
-    }).join("");
+    if (detailList) {
+      detailList.innerHTML = retailers.map(({key, id, name}) => {
+        const detail = data.details?.[key];
+        const observation = detail?.status_label || (data[key] === "unknown" ? "No recent retailer response" : "Status reported");
+        const checked = detail?.checked_at ? formatTimestamp(detail.checked_at).exact : "Check time unavailable";
+        const price = data[`price_${key}_usd`] == null ? "Target price shown on product page" : formatUSD(data[`price_${key}_usd`]);
+        const links = {best_buy: "https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151", nvidia: "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/", newegg: "https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4", walmart: "https://www.walmart.com/ip/15176552726"};
+        return `<article class="retailer-detail-row">
+          <div class="retailer-main"><strong>${escapeHTML(name)}</strong><a href="${links[key]}" target="_blank" rel="noopener noreferrer">Open listing ↗</a></div>
+          <span class="retailer-badge ${escapeHTML(data[key])}">${escapeHTML(data[key].replace("_", " "))}</span>
+          <span class="retailer-price">${escapeHTML(price)}</span>
+          <div class="retailer-observation"><span>${escapeHTML(observation)}</span><time>${escapeHTML(checked)}</time></div>
+        </article>`;
+      }).join("");
+      detailList.classList.remove("is-loading", "is-refreshing");
+      detailList.setAttribute("aria-busy", "false");
+    }
     const ts = formatTimestamp(data.last_checked);
     const checkedEl = document.getElementById("last-checked");
     const relEl = document.getElementById("last-checked-rel");
@@ -406,6 +410,8 @@
     const anyUnknown = retailers.some(({key}) => data[key] === "unknown");
 
     if (banner) {
+      banner.classList.remove("is-loading", "is-checking");
+      banner.setAttribute("aria-busy", "false");
       banner.classList.remove("state-instock", "state-soldout", "state-unknown");
       if (available.length) {
         banner.classList.add("state-instock");
@@ -497,7 +503,10 @@
     // events, so every day is the smoothed floor (0.0082), holidays halved.
     const baselineByDay = { 0: 0.0309, 1: 0.0722, 2: 0.0625, 3: 0.1146, 4: 0.1443, 5: 0.1237, 6: 0.0515 }; // v1 online weekday rates
     const holidays = new Set(["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]);
-    const start = new Date("2026-12-08T12:00:00Z");
+    const todayPT = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const start = new Date(`${todayPT}T12:00:00Z`);
     return Array.from({ length: 30 }, (_, i) => {
       const d = new Date(start.getTime() + i * 86_400_000);
       const dow = d.getUTCDay();
@@ -520,6 +529,13 @@
     const midEl = document.getElementById("axis-mid");
     const endEl = document.getElementById("axis-end");
     if (!barsEl || !rows.length) return;
+    barsEl.classList.remove("is-loading");
+    barsEl.setAttribute("aria-busy", "false");
+    barsEl.setAttribute("aria-label", "30-day restock probability forecast");
+    if (readoutEl) {
+      readoutEl.classList.remove("is-loading");
+      readoutEl.setAttribute("aria-busy", "false");
+    }
 
     // Forecast-v3: plot v3_daily_prob; fall back to the v1 baseline only
     // for rows that predate v3. v3 is flat (~0.8%/day) after the Feb 2026
@@ -542,6 +558,13 @@
     if (startEl) startEl.textContent = rows[0].date;
     if (midEl) midEl.textContent = rows[Math.floor(rows.length / 2)].date;
     if (endEl) endEl.textContent = rows[rows.length - 1].date;
+    const rangeEl = document.getElementById("forecast-range");
+    if (rangeEl) rangeEl.textContent = `${rows[0].date} – ${rows[rows.length - 1].date}`;
+    const noteEl = document.querySelector(".forecast-note-inline");
+    if (noteEl) {
+      const expectedDays = rows.reduce((sum, row) => sum + (Number(row.timesfm_daily_prob) || 0), 0);
+      noteEl.textContent = `TimesFM estimate · ${expectedDays.toFixed(2)} expected in-stock days across ${rows.length} days`;
+    }
 
     const selectDay = (idx) => {
       const r = rows[idx];
@@ -566,7 +589,7 @@
         return `
           <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
                aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% TimesFM prediction">
-            <div class="fbar-fill" style="height:${height}%"></div>
+            <div class="fbar-fill" style="height:${height}%;--bar-delay:${Math.min(i * 12, 348)}ms"></div>
           </div>
         `;
       })
@@ -713,6 +736,10 @@
   async function loadLastCheck(manual = false) {
     if (state.checking) return;
     state.checking = true;
+    const detailList = document.getElementById("retailer-details");
+    if (manual && detailList) detailList.classList.add("is-refreshing");
+    const banner = document.getElementById("global-banner");
+    if (manual && banner) banner.classList.add("is-checking");
     try {
       const sources = [
         ...(API_ENABLED ? [
@@ -742,82 +769,89 @@
       setApiSource("Retailer check unavailable", false);
       if (manual) showToast("Could not verify current availability");
     } finally {
+      if (detailList) detailList.classList.remove("is-refreshing");
+      if (banner) banner.classList.remove("is-checking");
       state.checking = false;
     }
   }
 
   async function loadDatasets() {
+    let gotRestocks = false;
+    let gotForecast = false;
+    let gotDaily = false;
+
     if (API_ENABLED) {
+      const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
+        fetchJSON(`${API_BASE}/api/restocks`),
+        fetchJSON(`${API_BASE}/api/forecast`),
+        fetchJSON(`${API_BASE}/api/daily?limit=677`),
+      ]);
+      if (restocksRes.status === "fulfilled") {
+        const rows = apiRows(restocksRes.value);
+        if (rows.length) {
+          state.restocks = rows;
+          gotRestocks = true;
+        }
+      }
+      if (forecastRes.status === "fulfilled") {
+        const rows = apiRows(forecastRes.value);
+        if (rows.length) {
+          state.forecast = rows;
+          renderForecastChart(rows);
+          gotForecast = true;
+        }
+      }
+      if (dailyRes.status === "fulfilled") {
+        const rows = apiRows(dailyRes.value);
+        if (rows.length) {
+          state.daily = rows;
+          renderDailyStrips(rows);
+          gotDaily = true;
+        }
+      }
+    }
+
+    if (!gotRestocks || !gotForecast || !gotDaily) {
       try {
         const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
-          fetchJSON(`${API_BASE}/api/restocks`),
-          fetchJSON(`${API_BASE}/api/forecast`),
-          fetchJSON(`${API_BASE}/api/daily?limit=677`),
+          fetch(`data/rtx-5090-fe-restocks.csv?t=${Date.now()}`, { cache: "no-store" }),
+          fetch(`data/timesfm-forecast.csv?t=${Date.now()}`, { cache: "no-store" }),
+          fetch(`data/rtx-5090-fe-daily-availability.csv?t=${Date.now()}`, { cache: "no-store" }),
         ]);
-        let usedApi = false;
-        if (restocksRes.status === "fulfilled") {
-          const rows = apiRows(restocksRes.value);
-          if (rows.length) {
-            state.restocks = rows;
-            usedApi = true;
+
+        if (!gotRestocks && restocksRes.status === "fulfilled" && restocksRes.value.ok) {
+          const parsed = parseCSV(await restocksRes.value.text());
+          if (parsed.length) {
+            state.restocks = parsed;
+            gotRestocks = true;
           }
         }
-        renderRestocks();
-        if (forecastRes.status === "fulfilled") {
-          const rows = apiRows(forecastRes.value);
-          if (rows.length) {
-            state.forecast = rows;
-            renderForecastChart(rows);
-            usedApi = true;
+
+        if (!gotForecast && forecastRes.status === "fulfilled" && forecastRes.value.ok) {
+          const parsed = parseCSV(await forecastRes.value.text());
+          if (parsed.length) {
+            state.forecast = parsed;
+            renderForecastChart(parsed);
+            gotForecast = true;
           }
         }
-        if (dailyRes.status === "fulfilled") {
-          const rows = apiRows(dailyRes.value);
-          if (rows.length) {
-            state.daily = rows;
-            renderDailyStrips(rows);
-            usedApi = true;
+
+        if (!gotDaily && dailyRes.status === "fulfilled" && dailyRes.value.ok) {
+          const parsed = parseCSV(await dailyRes.value.text());
+          if (parsed.length) {
+            state.daily = parsed;
+            renderDailyStrips(parsed);
+            gotDaily = true;
           }
-        }
-        if (usedApi) {
-          return;
         }
       } catch {
-        // Fall through to local CSVs
+        // Keep the animated placeholders until generated fallback data is rendered below.
       }
     }
 
-    try {
-      const [restocksRes, forecastRes, dailyRes] = await Promise.allSettled([
-        fetch(`data/rtx-5090-fe-restocks.csv?t=${Date.now()}`, { cache: "no-store" }),
-        fetch(`data/timesfm-forecast.csv?t=${Date.now()}`, { cache: "no-store" }),
-        fetch(`data/rtx-5090-fe-daily-availability.csv?t=${Date.now()}`, { cache: "no-store" }),
-      ]);
-
-      if (restocksRes.status === "fulfilled" && restocksRes.value.ok) {
-        const parsed = parseCSV(await restocksRes.value.text());
-        if (parsed.length) state.restocks = parsed;
-      }
-      renderRestocks();
-
-      if (forecastRes.status === "fulfilled" && forecastRes.value.ok) {
-        const parsed = parseCSV(await forecastRes.value.text());
-        if (parsed.length) {
-          state.forecast = parsed;
-          renderForecastChart(parsed);
-        }
-      }
-
-      if (dailyRes.status === "fulfilled" && dailyRes.value.ok) {
-        const parsed = parseCSV(await dailyRes.value.text());
-        if (parsed.length) {
-          state.daily = parsed;
-          renderDailyStrips(parsed);
-        }
-      }
-    } catch {
-      renderRestocks();
-    }
+    renderRestocks();
+    if (!gotForecast) renderForecastChart(buildFallbackForecast());
+    if (!gotDaily) renderDailyStrips(buildFallbackDaily());
   }
 
   function wireControls() {
@@ -827,11 +861,15 @@
         checkBtn.disabled = true;
         const orig = checkBtn.textContent;
         checkBtn.textContent = "Checking…";
+        checkBtn.classList.add("is-loading");
+        checkBtn.setAttribute("aria-busy", "true");
         try {
           await loadLastCheck(true);
         } finally {
           checkBtn.disabled = false;
           checkBtn.textContent = orig;
+          checkBtn.classList.remove("is-loading");
+          checkBtn.removeAttribute("aria-busy");
         }
       });
     }
@@ -845,12 +883,27 @@
     });
   }
 
+  function initSectionReveals() {
+    if (!("IntersectionObserver" in window)
+        || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const sections = document.querySelectorAll("main > .section");
+    if (!sections.length) return;
+    document.documentElement.classList.add("section-reveal-ready");
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.06, rootMargin: "0px 0px -24px 0px" });
+    sections.forEach((section) => observer.observe(section));
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     wireControls();
-    renderCheckStatus(EMPTY_CHECK);
     renderDailyStrips(buildFallbackDaily());
-    renderForecastChart(buildFallbackForecast());
     renderRestocks();
+    initSectionReveals();
     loadLastCheck(false);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) {
