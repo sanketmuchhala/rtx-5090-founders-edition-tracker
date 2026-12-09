@@ -26,6 +26,9 @@
 .endpoint-row { display: flex; align-items: center; gap: 10px; margin: 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-subtle); }
 .http-method { color: #0f766e; font: 700 11px var(--font-mono); }
 .endpoint-link { overflow-wrap: anywhere; font-size: 12px; }
+.api-link-list { display: grid; gap: 7px; margin: 12px 0 18px; padding: 0; list-style: none; }
+.api-link-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.api-link-list span { color: var(--text-muted); font-size: 12px; }
 .code-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--text-muted); font-size: 12px; }
 .copy-code { padding: 5px 9px; border: 1px solid var(--border); border-radius: 5px; background: white; color: var(--text-secondary); cursor: pointer; font: inherit; }
 .copy-code:hover { border-color: var(--border-strong); color: var(--text); }

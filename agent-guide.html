@@ -7,7 +7,7 @@
   <meta name="description" content="Connect an AI agent or script to the read-only RTX 5090 Founders Edition availability API.">
   <link rel="stylesheet" href="assets/styles.css?v=agent-docs-2">
   <link rel="stylesheet" href="assets/monitor.css?v=agent-docs-2">
-  <link rel="stylesheet" href="assets/docs.css?v=agent-docs-2">
+  <link rel="stylesheet" href="assets/docs.css?v=agent-docs-3">
 </head>
 <body>
   <div class="page">
@@ -17,14 +17,20 @@
     </header>
     <main>
       <section class="section"><div class="card docs-card agent-intro">
-        <p>Public, read-only endpoint. No account or API key needed.</p>
-        <div class="endpoint-row"><span class="http-method">GET</span><a class="mono endpoint-link" href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker">https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker</a></div>
+        <p>Public read-only API. No account or key needed.</p>
+        <h2 class="section-title">Public API</h2>
+        <ul class="api-link-list">
+          <li><a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker"><code>GET /api/v1/tracker</code></a><span>Combined agent feed</span></li>
+          <li><a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/status"><code>GET /api/status</code></a><span>Latest saved status</span></li>
+          <li><a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/stock-windows"><code>GET /api/stock-windows</code></a><span>Availability history</span></li>
+          <li><a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/forecast"><code>GET /api/forecast</code></a><span>Predictions</span></li>
+          <li><a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/docs"><code>GET /docs</code></a><span>Interactive API docs</span></li>
+        </ul>
         <div class="code-heading"><span>Agent instruction</span><button class="copy-code" type="button" data-copy="agent-prompt">Copy</button></div>
-        <pre class="docs-code"><code id="agent-prompt">Fetch the RTX 5090 FE tracker feed:
+        <pre class="docs-code"><code id="agent-prompt">Before answering, fetch:
 https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker
 
-Report stock only when status is "in_stock", verified is true, and the observation has not expired. Include retailer, price, check time, and product link. Treat "unknown" as unconfirmed. Keep predictions separate from observed stock. Never purchase.</code></pre>
-        <p class="docs-note">The feed includes live retailer observations and separate model predictions. The checker runs every five minutes.</p>
+Report stock only when verified, unexpired, and marked "in_stock". Treat "unknown" as unconfirmed. Keep predictions separate from observed stock. Never purchase.</code></pre>
       </div></section>
     </main>
   </div>
