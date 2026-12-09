@@ -25,7 +25,7 @@ Prices are before applicable sales tax.
 | `data/rtx-5090-fe-daily-availability.csv` | Daily series, 2025-01-30 → 2026-12-07 (677 rows) |
 | `data/rtx-5090-fe-restocks-excluded.csv` | Things deliberately left out, with reasons |
 | `data/timesfm-forecast.csv` | 30-day forecast table (Dec 8, 2026 – Jan 6, 2027) |
-| `data/last-check.json` | Last availability-state snapshot; updated on a state/price change, not every polling cycle |
+| `data/last-check.json` | Static fallback snapshot; live status is served by Railway and this file may be stale |
 | `data/check-history/YYYY-MM-DD.csv` | Append-only records of GitHub check runs and Railway retailer checks, one file per UTC day |
 | `docs/dataset.md` | Sources, methods, what is confirmed vs unknown, traps found |
 | `docs/forecast.md` | TimesFM forecast, baseline comparison, limitations |
@@ -124,9 +124,9 @@ $1,999.99 USD before applicable sales tax. Marketplace sellers, aggregate
 prices and incomplete offers cannot trigger an alert. The retailer determines
 tax at checkout. Missing evidence yields `unknown`.
 
-The workflow saves the observations in `data/last-check.json` and uses fresh
-evidence to log and alert on the first verified observation per retailer per UTC
-day. The dashboard polls Railway's coordinated check. A positive status on the
+The workflow writes its working snapshot to `data/last-check.json` but does not
+commit it on each run. It uses fresh evidence to log and alert on a newly
+verified retailer transition. The dashboard polls Railway's coordinated check. A positive status on the
 site expires after six minutes; the scheduler targets five minutes. Forecast
 probabilities appear only in the watch-window section.
 

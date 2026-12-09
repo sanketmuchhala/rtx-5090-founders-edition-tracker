@@ -11,7 +11,7 @@ static or scheduled, not a running server.
 |---|---|---|
 | FastAPI backend (`api/app.py`) | Railway, auto-deploys when watched paths change | Serves status / restocks / forecast / daily series; five-minute checker; shared `/api/check` coordination |
 | Static site (`index.html`) | GitHub Pages | The public tracker page; fetches this API first (`assets/app.js`), falls back to `data/last-check.json` in the repo |
-| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min at :07/:22/:37/:52 UTC | Reuses a recent Railway result; if Railway is unreachable, runs the same validator locally. Updates the repo snapshot and opens an issue on a detected restock. |
+| Stock checker (`.github/workflows/check-stock.yml`) | GitHub Actions, every 15 min at :07/:22/:37/:52 UTC | Commits one check-history row per workflow run; reuses a recent Railway result or runs the same validator locally if Railway is unreachable. Commits separate restock data only when a fresh positive transition is verified. |
 | TimesFM forecast (`data/timesfm-forecast.csv`) | One-off run on a dev machine | TimesFM 2.5 output, frozen in the repo. **Not** re-run live — see below |
 
 ## Frontend wiring — how GitHub Pages connects to Railway
@@ -85,7 +85,7 @@ GET /api/status
 | `DATA_DIR` | No | `<repo root>/data` | Override if the data files live elsewhere. |
 | `TRACKER_GITHUB_TOKEN` | Required for Railway dataset commits | None | Fine-grained GitHub token with Contents read/write on this repository. Keep it in Railway variables; do not commit it. Without it, Railway still checks stock but records dataset commit errors in the monitor. |
 
-The token is used only to append one dated CSV record per Railway retailer poll. The GitHub Actions workflow uses its scoped `GITHUB_TOKEN` for its own check-run row. No payment data or purchasing credentials are used. If Railway cannot be reached, the workflow runs the same checker on the runner.
+The token is used only to append one dated CSV record per Railway retailer poll. The GitHub Actions workflow uses its scoped `GITHUB_TOKEN` for its own check-run row. No payment data or purchasing credentials are used. If Railway cannot be reached, the workflow runs the same checker on the runner. The working status snapshot is not committed on each run; the dated history row is.
 
 ## Check scheduling and coordination
 

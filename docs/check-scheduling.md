@@ -21,7 +21,8 @@ That way a recent negative result can be reused efficiently while an alert
 still depends on a fresh, twice-confirmed retailer offer.
 
 If the Railway API cannot be reached, the workflow runs `api.stock.check_all()`
-on its runner and writes the repository snapshot. The workflow summary reports
+on its runner and writes the working snapshot. It does not commit that snapshot
+on every run. The workflow summary reports
 whether it reused Railway, caused a check through Railway, or used the local
 fallback. Railway's independent scheduler handles a missed/delayed GitHub
 run; GitHub's schedule is not treated as a precise timer.
