@@ -501,18 +501,26 @@ code {
 }
 
 .forecast-bars {
-  display: grid;
-  grid-template-columns: repeat(30, minmax(0, 1fr));
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
   gap: 3px;
-  height: 110px;
-  align-items: end;
-  padding-top: 8px;
+  height: 96px;
+  padding-top: 4px;
   border-bottom: 1px solid var(--border);
+  cursor: crosshair;
+  touch-action: pan-y;
+  user-select: none;
+  outline: none;
 }
 
 .forecast-bars.is-loading {
+  display: grid;
   grid-template-columns: repeat(15, minmax(0, 1fr));
+  align-items: end;
   gap: 8px;
+  cursor: progress;
 }
 .forecast-skeleton-bar {
   display: block;
@@ -528,37 +536,21 @@ code {
 .forecast-readout.is-loading { color: var(--text-muted); }
 .forecast-readout-placeholder { display: inline-block; width: min(360px, 80%); }
 
-.fbar-col {
+.forecast-wave-bar {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
   height: 100%;
-  display: flex;
-  align-items: flex-end;
-  cursor: pointer;
+  border-radius: 999px;
+  background-color: var(--bar-neutral);
+  transform: scaleY(.12);
+  transform-origin: center;
+  will-change: transform;
+  transition: background-color 100ms linear;
 }
-
-.fbar-fill {
-  width: 100%;
-  min-height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--bar-neutral);
-  transition: background 0.12s ease, opacity 0.12s ease;
-  transform-origin: bottom;
-  animation: forecast-bar-rise 420ms var(--bar-delay, 0ms) both cubic-bezier(.2,.75,.25,1);
-}
-@keyframes forecast-bar-rise { from { transform: scaleY(.04); } to { transform: scaleY(1); } }
-
-.fbar-col.is-peak .fbar-fill {
-  background: var(--green-bar);
-}
-
-.fbar-col.is-zero .fbar-fill {
-  background: #eceef1;
-  height: 2px !important;
-}
-
-.fbar-col:hover .fbar-fill,
-.fbar-col.is-active .fbar-fill {
-  opacity: 0.72;
-}
+.forecast-wave-bar:nth-child(even) { opacity: .92; }
+.forecast-bars:focus-visible { outline: 2px solid var(--green-bar); outline-offset: 3px; border-radius: 3px; }
+.forecast-chart-hint { margin: 9px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
 
 .forecast-axis {
   display: flex;
@@ -837,6 +829,7 @@ code {
   .forecast-bars {
     gap: 2px;
   }
+  .forecast-wave-bar:nth-child(even) { display: none; }
 }
 
 
@@ -944,6 +937,7 @@ code {
   .official-model:hover, .official-model:focus-within, .official-model:active { transform: none; }
   .btn.is-loading::before, .status-banner.is-loading .status-dot, .status-banner.is-checking .status-dot,
   .retailer-skeleton-row i, .forecast-skeleton-bar, .retailer-details.is-refreshing::after { animation: none; }
-  .retailer-detail-row, .fbar-fill { animation: none; }
+  .retailer-detail-row { animation: none; }
+  .forecast-wave-bar { transition: none; }
   .section-reveal-ready main > .section { opacity: 1; transform: none; transition: none; }
 }

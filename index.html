@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=loading-sections-2">
+  <link rel="stylesheet" href="assets/styles.css?v=timesfm-wave-1">
 </head>
 <body>
   <div class="page">
@@ -105,7 +105,7 @@
             <span class="forecast-note-inline">Loading model estimates…</span>
           </div>
 
-          <div id="forecast-bars" class="forecast-bars is-loading" role="group" aria-label="30-day restock probability forecast loading" aria-busy="true">
+          <div id="forecast-bars" class="forecast-bars is-loading" role="slider" tabindex="0" aria-label="30-day stock prediction" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="29" aria-valuenow="0" aria-valuetext="Forecast loading" aria-busy="true">
             <i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i><i class="forecast-skeleton-bar"></i>
           </div>
           <div class="forecast-axis">
@@ -119,6 +119,7 @@
           </div>
 
           <p class="forecast-footnote">Forecasts are model estimates, not restock confirmations or schedules.</p>
+          <p class="forecast-chart-hint">Move, drag, or use the arrow keys across the bars to inspect each day. Heights show relative likelihood within this forecast.</p>
         </div>
       </section>
 
@@ -182,6 +183,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=loading-sections-3"></script>
+  <script src="assets/app.js?v=timesfm-wave-1"></script>
 </body>
 </html>

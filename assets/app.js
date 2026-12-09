@@ -535,28 +535,23 @@
     const midEl = document.getElementById("axis-mid");
     const endEl = document.getElementById("axis-end");
     if (!barsEl || !rows.length) return;
-    barsEl.classList.remove("is-loading");
-    barsEl.setAttribute("aria-busy", "false");
-    barsEl.setAttribute("aria-label", "30-day restock probability forecast");
-    if (readoutEl) {
-      readoutEl.classList.remove("is-loading");
-      readoutEl.setAttribute("aria-busy", "false");
-    }
 
-    // Forecast-v3: plot v3_daily_prob; fall back to the v1 baseline only
-    // for rows that predate v3. v3 is flat (~0.8%/day) after the Feb 2026
-    // regime break, so the highlighted bar is the top window by weekday
-    // tie-break (first Thursday), not a probability peak.
-    const probOf = (r) => Number(r.timesfm_daily_prob ?? r.v3_daily_prob ?? r.baseline_daily_prob) || 0;
-    const maxP = Math.max(...rows.map(probOf), 0.01);
+    const barCount = 96;
+    const colors = { rest: [203, 213, 225], mid: [45, 212, 191], peak: [13, 148, 136] };
+    const mix = (a, b, t) => `rgb(${a.map((value, i) => Math.round(value + (b[i] - value) * t)).join(",")})`;
+    const colorAt = (t) => t < 0.5
+      ? mix(colors.rest, colors.mid, t * 2)
+      : mix(colors.mid, colors.peak, (t - 0.5) * 2);
+    const probOf = (row) => Math.max(0, Number(row.timesfm_daily_prob ?? row.v3_daily_prob ?? row.baseline_daily_prob) || 0);
+    const maxP = Math.max(...rows.map(probOf), 0.0001);
     const todayPT = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
     }).format(new Date());
-    const upcoming = rows.filter((r) => r.date >= todayPT);
-    const peak = Math.max(...upcoming.map(probOf));
-    const best = upcoming.find((r) => probOf(r) === peak && r.weekday === "Thursday")
-      || upcoming.find((r) => probOf(r) === peak);
-    const selected = rows.indexOf(best);
+    const upcoming = rows.filter((row) => row.date >= todayPT);
+    const peak = upcoming.length ? Math.max(...upcoming.map(probOf)) : 0;
+    const best = upcoming.find((row) => probOf(row) === peak && row.weekday === "Thursday")
+      || upcoming.find((row) => probOf(row) === peak);
+    const bestIndex = best ? rows.indexOf(best) : -1;
     const windowEl = document.querySelector(".forecast-window");
     if (windowEl) windowEl.textContent = best
       ? `TimesFM prediction · ${best.weekday}, ${best.date} · ${(peak * 100).toFixed(2)}% daily estimate`
@@ -572,44 +567,114 @@
       noteEl.textContent = `TimesFM estimate · ${expectedDays.toFixed(2)} expected in-stock days across ${rows.length} days`;
     }
 
-    const selectDay = (idx) => {
-      const r = rows[idx];
-      if (!r || !readoutEl) return;
-      const v3Pct = (probOf(r) * 100).toFixed(2);
-      const tfmPct = (Number(r.timesfm_daily_prob) * 100).toFixed(2);
-      const isPeak = idx === selected;
-      readoutEl.innerHTML = `
-        <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong>${isPeak ? " &middot; Top window (tied)" : ""}</span>
-        <span>TimesFM prediction: <strong>${tfmPct}%</strong> &middot; Weekday estimate: <strong>${v3Pct}%</strong></span>
-      `;
-      barsEl.querySelectorAll(".fbar-col").forEach((el, i) => {
-        el.classList.toggle("is-active", i === idx);
-      });
+    const values = Array.from({ length: barCount }, (_, i) => {
+      const point = (i / (barCount - 1)) * (rows.length - 1);
+      const left = Math.floor(point);
+      const right = Math.min(rows.length - 1, left + 1);
+      const fraction = point - left;
+      return probOf(rows[left]) + (probOf(rows[right]) - probOf(rows[left])) * fraction;
+    });
+    barsEl.innerHTML = values.map((value) => {
+      const height = 0.12 + (value / maxP) * 0.70;
+      return `<span class="forecast-wave-bar" aria-hidden="true" style="transform:scaleY(${height});background-color:${colorAt(0)}"></span>`;
+    }).join("");
+    barsEl.classList.remove("is-loading");
+    barsEl.setAttribute("aria-busy", "false");
+    barsEl.setAttribute("aria-valuemax", String(rows.length - 1));
+    barsEl.setAttribute("aria-valuemin", "0");
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const bars = [...barsEl.querySelectorAll(".forecast-wave-bar")];
+    let activeIndex = Math.max(0, bestIndex);
+    let targetX = (activeIndex / Math.max(rows.length - 1, 1)) * (barCount - 1);
+    let currentX = targetX;
+    let targetStrength = 0;
+    let strength = 0;
+    let frame = 0;
+    let running = false;
+    let readoutIndex = -1;
+
+    const updateReadout = (idx) => {
+      const row = rows[idx];
+      if (!row || !readoutEl) return;
+      activeIndex = idx;
+      if (idx !== readoutIndex) {
+        const timesFM = Number(row.timesfm_daily_prob) || 0;
+        const weekday = Number(row.v3_daily_prob ?? row.baseline_daily_prob) || 0;
+        const highlighted = idx === bestIndex ? " · Top prediction" : "";
+        readoutEl.innerHTML = `<span><strong>${escapeHTML(row.weekday)}, ${escapeHTML(row.date)}</strong>${highlighted}</span><span>TimesFM: <strong>${(timesFM * 100).toFixed(2)}%</strong> · Weekday: <strong>${(weekday * 100).toFixed(2)}%</strong></span>`;
+        barsEl.setAttribute("aria-valuenow", String(idx));
+        barsEl.setAttribute("aria-valuetext", `${row.weekday}, ${row.date}. TimesFM prediction ${(timesFM * 100).toFixed(2)} percent per day.`);
+        readoutIndex = idx;
+      }
+      kick();
     };
 
-    barsEl.innerHTML = rows
-      .map((r, i) => {
-        const p = probOf(r);
-        const height = p > 0 ? Math.max(14, Math.round((p / maxP) * 90)) : 2;
-        const cls = i === selected ? "is-peak" : p === 0 ? "is-zero" : "";
-        return `
-          <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
-               aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% TimesFM prediction">
-            <div class="fbar-fill" style="height:${height}%;--bar-delay:${Math.min(i * 12, 348)}ms"></div>
-          </div>
-        `;
-      })
-      .join("");
-
-    barsEl.querySelectorAll(".fbar-col").forEach((col) => {
-      const idx = Number(col.dataset.idx);
-      col.addEventListener("mouseenter", () => selectDay(idx));
-      col.addEventListener("focus", () => selectDay(idx));
-      col.addEventListener("click", () => selectDay(idx));
+    const paint = () => {
+      currentX += (targetX - currentX) * (reduced.matches ? 1 : 0.18);
+      strength += (targetStrength - strength) * (reduced.matches ? 1 : 0.12);
+      for (let i = 0; i < barCount; i++) {
+        const dayPoint = (i / (barCount - 1)) * (rows.length - 1);
+        const dayIndex = Math.round(dayPoint);
+        const distance = i - currentX;
+        const cursorLift = Math.exp(-(distance * distance) / (2 * 3.2 * 3.2)) * strength;
+        const selectedLift = dayIndex === activeIndex ? 0.34 : 0;
+        const height = 0.12 + (values[i] / maxP) * 0.70;
+        const interactiveLift = cursorLift * 0.26;
+        bars[i].style.transform = `scaleY(${height + (1 - height) * interactiveLift})`;
+        bars[i].style.backgroundColor = colorAt(Math.max(selectedLift, cursorLift));
+      }
+      const settled = Math.abs(targetX - currentX) < 0.01 && Math.abs(targetStrength - strength) < 0.005;
+      if (settled) {
+        running = false;
+        return;
+      }
+      frame = requestAnimationFrame(paint);
+    };
+    const kick = () => {
+      if (running) return;
+      running = true;
+      frame = requestAnimationFrame(paint);
+    };
+    const dayAtX = (x) => Math.max(0, Math.min(rows.length - 1,
+      Math.round((x / Math.max(barCount - 1, 1)) * (rows.length - 1))));
+    const moveTo = (idx) => {
+      targetX = (idx / Math.max(rows.length - 1, 1)) * (barCount - 1);
+      targetStrength = 0;
+      updateReadout(idx);
+    };
+    const onPointerMove = (event) => {
+      const rect = barsEl.getBoundingClientRect();
+      const x = Math.max(0, Math.min(barCount - 1, ((event.clientX - rect.left) / rect.width) * barCount - 0.5));
+      if (targetStrength === 0) currentX = x;
+      targetX = x;
+      targetStrength = reduced.matches ? 0 : 1;
+      updateReadout(dayAtX(x));
+    };
+    const onPointerLeave = () => {
+      targetStrength = 0;
+      kick();
+    };
+    barsEl.addEventListener("pointermove", onPointerMove);
+    barsEl.addEventListener("pointerdown", onPointerMove);
+    barsEl.addEventListener("pointerleave", onPointerLeave);
+    barsEl.addEventListener("pointercancel", onPointerLeave);
+    barsEl.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+        event.preventDefault();
+        moveTo(Math.max(0, activeIndex - 1));
+      } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+        event.preventDefault();
+        moveTo(Math.min(rows.length - 1, activeIndex + 1));
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        moveTo(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        moveTo(rows.length - 1);
+      }
     });
-
-    // Default highlight: first Thursday (top window by tie-break)
-    selectDay(selected >= 0 ? selected : 0);
+    updateReadout(Math.max(0, bestIndex));
   }
 
   function labelForType(type) {
