@@ -55,6 +55,8 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 |---|---|---|
 | `/` | GET | Health: `{"service":"rtx-tracker","status":"ok","msrp_usd":1999}` |
 | `/api/status` | GET | `data/last-check.json` as JSON, plus repo name. Falls back to `unknown` if the file is missing. |
+| `/api/v1/tracker` | GET | Versioned, read-only JSON feed for websites and agents: current retailer observations with verification and expiry metadata, separate model predictions, and a history URL. No key is required. |
+| `/api/stock-windows` | GET | Historical retailer availability windows as a JSON list. |
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
 | `/api/daily?limit=30` | GET | Last N rows of the daily series. Default 30, max 677. |

@@ -7,6 +7,8 @@ Prices are before applicable sales tax.
 
 [Live tracker](https://sanketmuchhala.com/rtx-tracker/)
 
+[Website documentation](https://sanketmuchhala.com/rtx-tracker/docs.html) · [Agent API guide](https://sanketmuchhala.com/rtx-tracker/agent-guide.html)
+
 ## Retailer listings monitored
 
 | Retailer | Product | Alert price before tax | Link |
@@ -33,6 +35,8 @@ Prices are before applicable sales tax.
 | `scripts/forecast_timesfm.py` | Runnable forecast script (forecast-v3 + TimesFM 2.5) |
 | `scripts/check_stock.py` | Stock checker run by GitHub Actions every 15 minutes |
 | `index.html` | GitHub Pages tracker site (this repo, served from `main`) |
+| `docs.html` | Web documentation reader for the README and all topic guides |
+| `agent-guide.html` | Agent onboarding and read-only API examples |
 | `.github/workflows/check-stock.yml` | Scheduled stock check + restock detection |
 | `.github/workflows/pages.yml` | GitHub Pages deployment |
 | `api/app.py` | FastAPI backend (Railway): status / restocks / forecast / daily / live check |

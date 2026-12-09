@@ -1,0 +1,53 @@
+.docs-page { max-width: 1040px; }
+.docs-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 18px; }
+.docs-nav { position: sticky; top: 18px; display: grid; gap: 4px; padding: 18px; }
+.docs-nav .docs-eyebrow { margin: 0 0 8px; }
+.docs-nav a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--text-secondary); text-decoration: none; }
+.docs-nav a:hover, .docs-nav a[aria-current="page"] { background: var(--surface-hover); color: var(--text); }
+.docs-nav .agent-doc-link { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 14px; color: #0f766e; }
+.docs-content, .docs-card { padding: 24px; min-width: 0; }
+.docs-content h1 { margin: 0 0 14px; font-size: clamp(24px, 4vw, 32px); letter-spacing: -.025em; line-height: 1.2; }
+.docs-content h2 { margin: 32px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 20px; letter-spacing: -.015em; }
+.docs-content h3 { margin: 24px 0 8px; font-size: 16px; }
+.docs-content p, .docs-content li { color: var(--text-secondary); }
+.docs-content p { margin: 12px 0; }
+.docs-content li { margin: 5px 0; }
+.docs-content ul, .docs-content ol { padding-left: 24px; }
+.docs-content a { overflow-wrap: anywhere; }
+.docs-content pre, .docs-code { overflow-x: auto; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; color: #172033; font: 12px/1.65 var(--font-mono); white-space: pre; }
+.docs-content pre code, .docs-code code { padding: 0; border: 0; background: transparent; font-size: inherit; }
+.docs-content table { display: block; width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 13px; }
+.docs-content th, .docs-content td { padding: 9px 11px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.docs-content th { background: var(--surface-subtle); color: var(--text); font-weight: 600; }
+.docs-content blockquote { margin: 14px 0; padding: 2px 16px; border-left: 3px solid #5eead4; color: var(--text-secondary); }
+.docs-content hr { border: 0; border-top: 1px solid var(--border); margin: 24px 0; }
+.docs-eyebrow { margin: 0 0 8px; color: #0f766e; font: 600 11px/1.4 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.docs-note { color: var(--text-muted); font-size: 12px; }
+.docs-loading { color: var(--text-muted); }
+.agent-intro { border-top: 3px solid #14b8a6; }
+.agent-intro .section-title { margin-bottom: 8px; }
+.endpoint-row { display: flex; align-items: center; gap: 10px; margin: 20px 0 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-subtle); }
+.http-method { color: #0f766e; font: 700 11px var(--font-mono); }
+.endpoint-link { overflow-wrap: anywhere; font-size: 12px; }
+.docs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.docs-card .section-title { font-size: 18px; }
+.code-heading { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; color: var(--text-muted); font-size: 12px; }
+.copy-code { padding: 5px 9px; border: 1px solid var(--border); border-radius: 5px; background: white; color: var(--text-secondary); cursor: pointer; font: inherit; }
+.copy-code:hover { border-color: var(--border-strong); color: var(--text); }
+.docs-code { margin: 7px 0 14px; }
+.meaning-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+.meaning-grid > div { padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-subtle); }
+.meaning-grid strong { color: var(--text); }
+.meaning-grid p { margin-bottom: 0; font-size: 13px; }
+.endpoint-list { display: grid; }
+.endpoint-list a { display: grid; grid-template-columns: minmax(150px, .8fr) 1.5fr; gap: 12px; padding: 12px 2px; border-bottom: 1px solid var(--border); text-decoration: none; }
+.endpoint-list a span { color: var(--text-secondary); }
+@media (max-width: 700px) {
+  .docs-layout { grid-template-columns: 1fr; }
+  .docs-nav { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .docs-nav .docs-eyebrow, .docs-nav .agent-doc-link { grid-column: 1 / -1; }
+  .docs-grid, .meaning-grid { grid-template-columns: 1fr; }
+  .docs-content, .docs-card { padding: 18px; }
+  .endpoint-row { align-items: flex-start; }
+  .endpoint-list a { grid-template-columns: 1fr; gap: 4px; }
+}

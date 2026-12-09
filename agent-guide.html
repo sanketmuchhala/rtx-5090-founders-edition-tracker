@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent access · RTX 5090 FE Tracker</title>
+  <meta name="description" content="Connect an AI agent or script to the read-only RTX 5090 Founders Edition availability API.">
+  <link rel="stylesheet" href="assets/styles.css?v=agent-docs-1">
+  <link rel="stylesheet" href="assets/monitor.css?v=agent-docs-1">
+  <link rel="stylesheet" href="assets/docs.css?v=agent-docs-1">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="site-brand"><h1 class="site-title">Connect an agent</h1><p class="site-subtitle">A small, public, read-only JSON feed for agents and scripts</p></div>
+      <div class="header-actions"><a class="btn btn-quiet" href="index.html">Tracker</a><a class="btn btn-quiet" href="docs.html">Documentation</a></div>
+    </header>
+    <main>
+      <section class="section"><div class="card docs-card agent-intro">
+        <p class="docs-eyebrow">No account · No API key · Read only</p>
+        <h2 class="section-title">Give your agent the live feed</h2>
+        <p>Agents can read retailer observations, the check timestamp, and clearly separated forecast data. The endpoint never places orders, signs in, or touches payment information.</p>
+        <div class="endpoint-row"><span class="http-method">GET</span><a class="mono endpoint-link" href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker">https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker</a></div>
+        <p class="docs-note">The Railway public hostname still has the tracker’s former name, but it serves the current API. Use the full endpoint above.</p>
+      </div></section>
+
+      <section class="section docs-grid">
+        <article class="card docs-card"><p class="docs-eyebrow">Quick start</p><h2 class="section-title">Read the feed</h2>
+          <div class="code-heading"><span>Terminal</span><button class="copy-code" type="button" data-copy="agent-curl">Copy</button></div>
+          <pre class="docs-code"><code id="agent-curl">curl -fsS 'https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker'</code></pre>
+          <p>For a lightweight check, use <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/status"><code>/api/status</code></a>. The versioned feed adds retailer evidence, an expiry time, predictions, and the history endpoint.</p>
+        </article>
+        <article class="card docs-card"><p class="docs-eyebrow">For agent instructions</p><h2 class="section-title">Paste this into your agent</h2>
+          <div class="code-heading"><span>Agent prompt</span><button class="copy-code" type="button" data-copy="agent-prompt">Copy</button></div>
+          <pre class="docs-code"><code id="agent-prompt">When I ask about RTX 5090 Founders Edition availability, fetch this public JSON feed:
+https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker
+
+Report a retailer as in stock only when its availability status is "in_stock", verified is true, its price matches the listed US MSRP, and expires_at is still in the future. Include retailer, price before tax, checked_at, and the retailer URL. Treat "unknown" as unconfirmed. Keep predictions separate from observed availability. Do not buy or attempt checkout.</code></pre>
+        </article>
+      </section>
+
+      <section class="section"><div class="card docs-card"><p class="docs-eyebrow">Read the evidence carefully</p><h2 class="section-title">What the response means</h2>
+        <div class="meaning-grid">
+          <div><strong><code>availability</code></strong><p>Retailer observations with the check time, expiry time, retailer names, status, price, verification details, and source links.</p></div>
+          <div><strong><code>predictions</code></strong><p>Model estimates only. They are not reports of stock and must never be presented as confirmed availability.</p></div>
+          <div><strong><code>unknown</code></strong><p>The checker could not verify a clear result. Do not translate it into “sold out” or “in stock.”</p></div>
+          <div><strong><code>expires_at</code></strong><p>Do not present an observation as current after it expires. Fetch the feed again when the timestamp has passed.</p></div>
+        </div>
+        <p class="docs-note">A positive result is accepted only after the official listing, seller, item, and price checks pass, including a confirming second read. Prices are before tax; tax varies by location.</p>
+      </div></section>
+
+      <section class="section"><div class="card docs-card"><p class="docs-eyebrow">Useful endpoints</p><h2 class="section-title">Explore the public API</h2>
+        <div class="endpoint-list">
+          <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/v1/tracker"><code>GET /api/v1/tracker</code><span>Recommended combined agent feed</span></a>
+          <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/status"><code>GET /api/status</code><span>Latest saved retailer snapshot</span></a>
+          <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/stock-windows"><code>GET /api/stock-windows</code><span>Historical availability windows</span></a>
+          <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/api/forecast"><code>GET /api/forecast</code><span>Forecast rows, explicitly labeled as predictions</span></a>
+          <a href="https://rtx-5090-founders-edition-tracker-production.up.railway.app/docs"><code>GET /docs</code><span>Interactive API schema</span></a>
+        </div>
+      </div></section>
+      <section class="section"><div class="card docs-card"><h2 class="section-title">Works with any HTTP-capable agent</h2><p>OpenClaw, MetaMuse, custom agents, shell scripts, and other tools can call this HTTPS endpoint and read JSON. Add the URL and verification instructions to the agent’s task or tool configuration. No special plugin or tracker account is required.</p><p>For background polling, respect <code>poll_after_seconds</code> in the response. The retailer checker itself runs on a five-minute schedule, so repeated requests between checks may return the same observation.</p></div></section>
+    </main>
+    <footer class="site-footer"><span>Read-only retailer tracking. Forecasts are predictions; availability must be verified.</span><div class="footer-links"><a href="index.html">Tracker</a><a href="monitor.html">Monitor</a><a href="how-it-works.html">How it works</a><a href="docs.html">Documentation</a></div></footer>
+  </div>
+  <script src="assets/docs.js?v=agent-docs-1"></script>
+</body>
+</html>

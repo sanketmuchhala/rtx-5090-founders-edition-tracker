@@ -11,7 +11,7 @@
 <body>
   <div class="page">
     <header class="site-header"><div class="site-brand"><h1 class="site-title">How the tracker works</h1><p class="site-subtitle">Check scheduling, overlap prevention, validation, and history</p></div>
-      <div class="header-actions"><a class="btn btn-quiet" href="index.html">Tracker</a><a class="btn" href="monitor.html">Checker monitor</a></div></header>
+      <div class="header-actions"><a class="btn btn-quiet" href="index.html">Tracker</a><a class="btn btn-quiet" href="docs.html">Documentation</a><a class="btn" href="monitor.html">Checker monitor</a></div></header>
     <main>
       <section class="section"><div class="card explainer-card">
         <h2 class="section-title">One shared five-minute check path</h2>
@@ -31,10 +31,10 @@
       <section class="section"><div class="card explainer-card">
         <h2 class="section-title">What the monitor can show</h2>
         <p>The <a href="monitor.html">Checker Monitor</a> reads Railway’s in-process activity counters and recent events, plus public GitHub Actions run history. Railway counters are scoped to the current process and reset after a restart or deploy. GitHub run history is retained by GitHub and links to each run’s detailed job summary. A local GitHub fallback cannot report back to Railway while the API is unavailable, so its run summary is the source for that fallback result.</p>
-        <p><a href="docs/backend.md">Backend documentation</a> has endpoint details, deployment notes, and operating behavior.</p>
+        <p><a href="docs.html?doc=backend">Backend documentation</a> has endpoint details, deployment notes, and operating behavior.</p>
       </div></section>
     </main>
-    <footer class="site-footer"><span>Read-only availability monitoring; no purchase or checkout automation runs here.</span><div class="footer-links"><a href="index.html">Tracker</a><a href="monitor.html">Monitor</a><a href="docs/backend.md">Backend docs</a></div></footer>
+    <footer class="site-footer"><span>Read-only availability monitoring; no purchase or checkout automation runs here.</span><div class="footer-links"><a href="index.html">Tracker</a><a href="monitor.html">Monitor</a><a href="docs.html">Documentation</a><a href="agent-guide.html">Agent access</a></div></footer>
   </div>
 </body>
 </html>
