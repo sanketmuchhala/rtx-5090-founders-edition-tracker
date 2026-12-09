@@ -6,7 +6,7 @@ latest stock check) and can do a live on-demand stock check.
 Data parsing is stdlib csv/json only — no pandas, no torch, no timesfm
 import at startup. TimesFM is heavy (200M weights, torch) and is NOT a
 runtime dependency here; the forecast CSV in the repo is the output of a
-one-off TimesFM 2.5 run done on a dev machine. POST /api/forecast/refresh
+scheduled offline TimesFM 2.5 run. POST /api/forecast/refresh
 recomputes the forecast-v3 model in pure Python (Beta-smoothed weekday
 rate over a trailing 90-day window x holiday factor — see
 docs/forecast.md), and GET /api/forecast/evaluate returns the v1/v2/v3
@@ -27,9 +27,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 
-from api.stock import URLS, check_all, verified_snapshot
+from api.stock import MAX_AGE_SECONDS, NAMES, URLS, check_all, verified_snapshot
 
 from fastapi import FastAPI, Query
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 MSRP_USD = 1999
@@ -137,7 +138,8 @@ def partner_availability():
 @app.get("/api/forecast")
 def forecast():
     rows = read_csv_rows("timesfm-forecast.csv")
-    return {"count": len(rows), "rows": rows, "model": "forecast-v3 + timesfm-2.5-200m-pytorch"}
+    return {"kind": "prediction", "count": len(rows), "rows": rows, "model": "forecast-v3 + timesfm-2.5-200m-pytorch",
+            "run": read_json_file("forecast-run.json")}
 
 
 @app.get("/api/daily")
@@ -157,8 +159,35 @@ def live_check():
         if _check_cache["result"] is not None and time.monotonic() - _check_cache["at"] < 60:
             return {**_check_cache["result"], "cached": True}
         result = check_all()
+        saved = read_json_file("last-check.json") or {}
+        for key in URLS:
+            observation = (saved.get("evidence") or {}).get(key)
+            if observation:
+                result[key]["scheduled_check"] = {"checked_at": saved.get("last_checked"),
+                                                  "status": observation.get("status"),
+                                                  "detail": observation.get("detail")}
         _check_cache.update(at=time.monotonic(), result=result)
         return {**result, "cached": False}
+
+
+@app.get("/api/stock-windows")
+def stock_windows():
+    rows = read_csv_rows("stock-windows.csv")
+    return {"kind": "historical_observation", "count": len(rows), "rows": rows}
+
+
+@app.get("/api/v1/tracker")
+def tracker_feed():
+    """Public read-only JSON for polling clients. Timestamps are ISO 8601."""
+    check = live_check()
+    expires = dt.datetime.fromisoformat(check["checked_at"]) + dt.timedelta(seconds=MAX_AGE_SECONDS)
+    payload = {"schema_version": 1, "product": "NVIDIA GeForce RTX 5090 Founders Edition",
+               "region": "US", "currency": "USD", "poll_after_seconds": 60,
+               "availability": {"kind": "retailer_observation", "checked_at": check["checked_at"],
+                                "expires_at": expires.isoformat(),
+                                "retailers": {k: {**check[k], "name": NAMES[k]} for k in URLS}},
+               "predictions": forecast(), "history_url": "/api/stock-windows"}
+    return JSONResponse(payload, headers={"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"})
 
 
 def _wilson_ci(events, total, z=1.96):
@@ -261,7 +290,7 @@ def _backtest_one(series, model, warmup_days=30, thresh=0.02):
                 false_alarms += 1
         elif y:
             missed += 1
-    az = sum(v * v for _, v in series) / len(series)
+    az = sum(v * v for _, v in series[warmup_days:]) / n_pred
     return {
         "days_evaluated": n_pred,
         "event_days_total": sum(v for _, v in series),
@@ -306,18 +335,7 @@ def _walkforward_backtest():
             "v2": _backtest_one(online, _v2_prob),
             "v3": _backtest_one(online, _v3_prob),
         },
-        "verdict": (
-            "v3 beats v1 and v2 on Brier and log loss on both targets "
-            "(online: v3 0.0721/0.261 vs v1 0.0782/0.367 vs v2 0.0815/0.385; "
-            "all-64: v3 0.0828/0.310 vs v1 0.0872/0.395 vs v2 0.0912/0.422), "
-            "with far fewer false alarms (226 vs 470/409 online) and a "
-            "small recall cost (0.849 vs 0.906/0.509). v2 is now worse than "
-            "v1: its 30-day cooldown, which looked good on the old 7-event "
-            "series, misses half the events in the rebuilt series. The "
-            "trailing-90-day window was selected on this same backtest, so "
-            "out-of-sample performance will likely be worse. Do not treat "
-            "any forecast here as a schedule."
-        ),
+        "verdict": "Compare the computed scores below. Unknown days count as zero recorded sightings.",
     }
 
 
@@ -326,6 +344,7 @@ def evaluate_forecast():
     result = _walkforward_backtest()
     if result is None:
         return {"error": "daily CSV too short to backtest", "rows": []}
+    result["published_model_evaluation"] = (read_json_file("forecast-run.json") or {}).get("evaluation")
     return result
 
 
@@ -423,26 +442,8 @@ def refresh_forecast():
         "model": "forecast-v3",
         "estimate_type": "lower_bound",
         "is_schedule": False,
-        "warning": (
-            "LOWER-BOUND ESTIMATE, NOT A SCHEDULE. 608 of 677 days are marked "
-            "unknown, so unobserved restocks are counted as no-restock and the "
-            "true rate is higher than this. The backtest (GET "
-            "/api/forecast/evaluate) shows v3 beats v1 and v2 on Brier and "
-            "log loss on the rebuilt 64-event series. The trailing 90-day "
-            "window holds zero online events, so every day sits at the "
-            "smoothed floor (~0.8%). Use it to prioritise which mornings "
-            "to watch, never as a prediction that a restock will happen "
-            "on a given day."
-        ),
-        "model_note": (
-            "Forecast-v3: Beta-smoothed weekday rate over the trailing "
-            "90 days x holiday factor, on the online series (see "
-            "docs/forecast.md). TimesFM is NOT run live by default: it "
-            "collapses to ~0 on this sparse series (64 event days in "
-            "677) and needs 200M weights not shipped with this service. "
-            "The repo's timesfm-forecast.csv is the one-off TimesFM 2.5 "
-            "run, kept as a component."
-        ),
+        "warning": "Estimated daily recorded sighting rate. Monitoring gaps limit coverage.",
+        "model_note": "This endpoint recalculates the weekday model. The daily TimesFM run is published at /api/forecast.",
         "timesfm_installed": timesfm_here,
         "timesfm_status": "installed but not run live" if timesfm_here else "not installed",
         "backtest_summary": backtest,

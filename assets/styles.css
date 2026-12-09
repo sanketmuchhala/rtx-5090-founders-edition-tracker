@@ -795,3 +795,8 @@ code {
     gap: 2px;
   }
 }
+
+
+.retailer-details { display: grid; gap: 1px; margin: 0 20px 16px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.retailer-detail-row { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(90px, .5fr) minmax(140px, .7fr) minmax(220px, 1.5fr); gap: 12px; align-items: center; padding: 12px 14px; background: var(--surface); font-size: 13px; }
+@media (max-width: 680px) { .retailer-details { margin-inline: 12px; } .retailer-detail-row { grid-template-columns: 1fr 1fr; gap: 6px 12px; } }

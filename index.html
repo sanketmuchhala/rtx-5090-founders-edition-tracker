@@ -43,65 +43,12 @@
       <section class="section" aria-label="Retailer availability">
         <div class="section-head">
           <h2 class="section-title">Retailer Availability</h2>
-          <span class="section-meta">90-day history for Best Buy and NVIDIA</span>
+          <span class="section-meta">90-day history for retailer listings · observed status and check details</span>
         </div>
 
         <div class="card">
           <!-- Best Buy -->
-          <div class="component-row">
-            <div class="component-top">
-              <div class="component-name-group">
-                <span class="component-name">Best Buy</span>
-                <span class="component-detail"><span id="bb-price">$1,999.99</span> &middot; SKU 6614151 &middot; <a href="https://www.bestbuy.com/product/nvidia-geforce-rtx-5090-founders-edition-32gb-gddr7-pci-express-5-0-graphics-card-dark-gun-metal/6614151" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
-              </div>
-              <span id="bb-status" class="component-status status-unknown">Unknown</span>
-            </div>
-            <div id="bb-strip" class="uptime-strip" role="group" aria-label="Best Buy 90-day availability"></div>
-            <div class="uptime-axis">
-              <span>90 days ago</span>
-              <span class="uptime-axis-line" aria-hidden="true"></span>
-              <span id="bb-summary">0 restock days in last 90d</span>
-              <span class="uptime-axis-line" aria-hidden="true"></span>
-              <span>Today</span>
-            </div>
-            <div id="bb-readout" class="uptime-readout"></div>
-          </div>
-
-          <!-- NVIDIA Marketplace -->
-          <div class="component-row">
-            <div class="component-top">
-              <div class="component-name-group">
-                <span class="component-name">NVIDIA Marketplace</span>
-                <span class="component-detail"><span id="nv-price">$1,999.00</span> &middot; Fulfilled by NVIDIA &middot; <a href="https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
-              </div>
-              <span id="nv-status" class="component-status status-unknown">Unknown</span>
-            </div>
-            <div id="nv-strip" class="uptime-strip" role="group" aria-label="NVIDIA Marketplace 90-day availability"></div>
-            <div class="uptime-axis">
-              <span>90 days ago</span>
-              <span class="uptime-axis-line" aria-hidden="true"></span>
-              <span id="nv-summary">0 restock days in last 90d</span>
-              <span class="uptime-axis-line" aria-hidden="true"></span>
-              <span>Today</span>
-            </div>
-            <div id="nv-readout" class="uptime-readout"></div>
-          </div>
-
-          <div class="component-row-compact">
-            <div class="component-name-group">
-              <span class="component-name">Newegg</span>
-              <span class="component-detail"><span id="ne-price">Target $1,999 or $1,999.99</span> &middot; Sold by Newegg only &middot; <a href="https://www.newegg.com/nvidia-founder-edition-900-1g144-2530-000-geforce-rtx-5090-32gb-graphics-card-double-fans/p/1FT-0004-008V4" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
-            </div>
-            <span id="ne-status" class="component-status status-unknown">Unknown</span>
-          </div>
-
-          <div class="component-row-compact">
-            <div class="component-name-group">
-              <span class="component-name">Walmart</span>
-              <span class="component-detail"><span id="wm-price">Target $1,999 or $1,999.99</span> &middot; Sold by Walmart only &middot; <a href="https://www.walmart.com/ip/15176552726" target="_blank" rel="noopener noreferrer">Product page ↗</a></span>
-            </div>
-            <span id="wm-status" class="component-status status-unknown">Unknown</span>
-          </div>
+          <div id="retailer-details" class="retailer-details" aria-live="polite"></div>
 
           <!-- Monitor / API health row -->
           <div class="component-row-compact">
@@ -123,7 +70,7 @@
       <!-- 30-Day Restock Forecast -->
       <section class="section" aria-label="30-day restock forecast">
         <div class="section-head">
-          <h2 class="section-title">30-Day Restock Probability</h2>
+          <h2 class="section-title">30-Day Stock Predictions</h2>
           <span class="section-meta">Dec 8, 2026 – Jan 6, 2027 &middot; <a href="docs/forecast.md">Forecast notes</a></span>
         </div>
 
@@ -211,6 +158,6 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="assets/app.js?v=direct-sellers-1"></script>
+  <script src="assets/app.js?v=details-timesfm-1"></script>
 </body>
 </html>

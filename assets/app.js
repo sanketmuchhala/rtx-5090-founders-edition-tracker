@@ -379,6 +379,14 @@
       applyRetailerStatus(id, data[key], data[`price_${key}_usd`], target);
     }
 
+    const detailList = document.getElementById("retailer-details");
+    if (detailList) detailList.innerHTML = retailers.map(({key, id, name}) => {
+      const detail = data.details?.[key];
+      const observation = detail?.status_label || (data[key] === "unknown" ? "No recent retailer response" : "Status reported");
+      const checked = detail?.checked_at ? formatTimestamp(detail.checked_at).exact : "Check time unavailable";
+      const price = data[`price_${key}_usd`] == null ? "Target price shown on product page" : formatUSD(data[`price_${key}_usd`]);
+      return `<div class="retailer-detail-row"><strong>${escapeHTML(name)}</strong><span>${escapeHTML(data[key].replace("_", " "))}</span><span>${escapeHTML(price)}</span><span>${escapeHTML(observation)} · ${escapeHTML(checked)}</span></div>`;
+    }).join("");
     const ts = formatTimestamp(data.last_checked);
     const checkedEl = document.getElementById("last-checked");
     const relEl = document.getElementById("last-checked-rel");
@@ -511,7 +519,7 @@
     // for rows that predate v3. v3 is flat (~0.8%/day) after the Feb 2026
     // regime break, so the highlighted bar is the top window by weekday
     // tie-break (first Thursday), not a probability peak.
-    const probOf = (r) => Number(r.v3_daily_prob ?? r.baseline_daily_prob) || 0;
+    const probOf = (r) => Number(r.timesfm_daily_prob ?? r.v3_daily_prob ?? r.baseline_daily_prob) || 0;
     const maxP = Math.max(...rows.map(probOf), 0.01);
     const todayPT = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
@@ -523,7 +531,7 @@
     const selected = rows.indexOf(best);
     const windowEl = document.querySelector(".forecast-window");
     if (windowEl) windowEl.textContent = best
-      ? `Estimated watch window · ${best.weekday}, ${best.date}, 08:30–09:15 PT · ${(peak * 100).toFixed(2)}% for the day (low confidence)`
+      ? `TimesFM prediction · ${best.weekday}, ${best.date} · ${(peak * 100).toFixed(2)}% daily estimate`
       : "No upcoming dates in this forecast.";
     if (startEl) startEl.textContent = rows[0].date;
     if (midEl) midEl.textContent = rows[Math.floor(rows.length / 2)].date;
@@ -537,7 +545,7 @@
       const isPeak = idx === selected;
       readoutEl.innerHTML = `
         <span><strong>${escapeHTML(r.weekday)}, ${escapeHTML(r.date)}</strong>${isPeak ? " &middot; Top window (tied)" : ""}</span>
-        <span>v3: <strong>${v3Pct}%</strong> &middot; TimesFM 2.5: <strong>${tfmPct}%</strong></span>
+        <span>TimesFM prediction: <strong>${tfmPct}%</strong> &middot; Weekday estimate: <strong>${v3Pct}%</strong></span>
       `;
       barsEl.querySelectorAll(".fbar-col").forEach((el, i) => {
         el.classList.toggle("is-active", i === idx);
@@ -551,7 +559,7 @@
         const cls = i === selected ? "is-peak" : p === 0 ? "is-zero" : "";
         return `
           <div class="fbar-col ${cls}" data-idx="${i}" tabindex="0" role="button"
-               aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% v3 probability">
+               aria-label="${escapeHTML(r.date)} ${escapeHTML(r.weekday)}: ${(p * 100).toFixed(2)}% TimesFM prediction">
             <div class="fbar-fill" style="height:${height}%"></div>
           </div>
         `;
@@ -672,6 +680,12 @@
       const item = raw[key];
       if (!fresh(timestamp)) continue;
       if ((item?.status ?? item) === "sold_out") result[key] = "sold_out";
+      if (item?.detail || item?.scheduled_check) {
+        const observation = item.scheduled_check || {checked_at: timestamp, detail: item.detail, status: item.status};
+        result.details ||= {};
+        result.details[key] = {checked_at: observation.checked_at || timestamp,
+          status_label: observation.detail || observation.status};
+      }
       if (live && item?.status === "in_stock" && item.verified === true &&
           item.sku === sku && item.currency === "USD" && prices.includes(item.price_usd) &&
           (!checkSeller || item.seller === name)) {

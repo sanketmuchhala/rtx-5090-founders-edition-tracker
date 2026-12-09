@@ -2,6 +2,7 @@
 import json
 import re
 import urllib.request
+from urllib.error import HTTPError
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -255,6 +256,10 @@ def check_retailer(key):
         elif status == "sold_out":
             result["detail"] = "Retailer reports this SKU is out of stock"
         result["status"] = status
+    except HTTPError as exc:
+        result["detail"] = f"Retailer returned HTTP {exc.code}"
+    except TimeoutError:
+        result["detail"] = "Retailer timed out before returning an inventory response"
     except (OSError, HTTPException, ValueError, TypeError, RecursionError) as exc:
         result["detail"] = f"Retailer check unavailable ({type(exc).__name__})"
     return result
