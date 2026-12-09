@@ -93,7 +93,7 @@ def read_json_file(filename):
 
 @app.get("/")
 def health():
-    return {"service": "rtx-5090-fe-tracker", "status": "ok", "msrp_usd": MSRP_USD}
+    return {"service": "rtx-tracker", "status": "ok", "msrp_usd": MSRP_USD}
 
 
 @app.get("/api/status")
@@ -112,7 +112,7 @@ def status():
         if data.get(key) == "in_stock" and not verified_snapshot(data, key):
             data[key] = "unknown"
             data[f"price_{key}_usd"] = None
-    return {**data, "repo": "sanketmuchhala/rtx-5090-founders-edition-tracker"}
+    return {**data, "repo": "sanketmuchhala/rtx-tracker"}
 
 
 @app.get("/api/restocks")

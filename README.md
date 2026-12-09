@@ -5,7 +5,7 @@ Tracker for the **NVIDIA GeForce RTX 5090 Founders Edition 32 GB** at MSRP
 The tracker checks original US product pages for new cards sold by the retailer.
 Prices are before applicable sales tax.
 
-[Live tracker](https://sanketmuchhala.com/rtx-5090-founders-edition-tracker/)
+[Live tracker](https://sanketmuchhala.com/rtx-tracker/)
 
 ## Retailer listings monitored
 

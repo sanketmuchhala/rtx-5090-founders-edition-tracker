@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-REPOSITORY = "sanketmuchhala/rtx-5090-founders-edition-tracker"
+REPOSITORY = "sanketmuchhala/rtx-tracker"
 BRANCH = "main"
 ROOT = f"https://api.github.com/repos/{REPOSITORY}/contents"
 FIELDS = [

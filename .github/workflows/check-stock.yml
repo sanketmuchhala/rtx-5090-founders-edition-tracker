@@ -55,7 +55,7 @@ jobs:
                           datetime.date.today().strftime("%A"),
                           item["retailer"], item["price_usd"], "USD",
                           "detected by automated check", "unknown",
-                          "https://github.com/sanketmuchhala/rtx-5090-founders-edition-tracker/actions",
+                          "https://github.com/sanketmuchhala/rtx-tracker/actions",
                           "tracker_report", "reported", "restock",
                           "First-party SKU and US MSRP confirmed on two retailer reads.",
                       ])

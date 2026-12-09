@@ -53,7 +53,7 @@ Base URL is the Railway public domain (verified live 2026-12-07):
 
 | Endpoint | Method | What it returns |
 |---|---|---|
-| `/` | GET | Health: `{"service":"rtx-5090-fe-tracker","status":"ok","msrp_usd":1999}` |
+| `/` | GET | Health: `{"service":"rtx-tracker","status":"ok","msrp_usd":1999}` |
 | `/api/status` | GET | `data/last-check.json` as JSON, plus repo name. Falls back to `unknown` if the file is missing. |
 | `/api/restocks` | GET | `data/rtx-5090-fe-restocks.csv` as a JSON list (`count` + `rows`). |
 | `/api/forecast` | GET | `data/timesfm-forecast.csv` as a JSON list (forecast-v3 + TimesFM 2.5). |
@@ -68,13 +68,13 @@ Example responses:
 
 ```json
 GET /
-{"service": "rtx-5090-fe-tracker", "status": "ok", "msrp_usd": 1999}
+{"service": "rtx-tracker", "status": "ok", "msrp_usd": 1999}
 
 GET /api/status
 {"last_checked": "2026-12-07T11:50:00-07:00", "best_buy": "sold_out",
  "nvidia": "sold_out", "price_best_buy_usd": 1999.99, "price_nvidia_usd": 1999.0,
  "source": "connector-write-test",
- "repo": "sanketmuchhala/rtx-5090-founders-edition-tracker"}
+ "repo": "sanketmuchhala/rtx-tracker"}
 ```
 
 ## Environment variables

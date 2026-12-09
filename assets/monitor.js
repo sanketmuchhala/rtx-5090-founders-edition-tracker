@@ -1,14 +1,14 @@
 (() => {
   "use strict";
   const API = "https://rtx-5090-founders-edition-tracker-production.up.railway.app";
-  const GH = "https://api.github.com/repos/sanketmuchhala/rtx-5090-founders-edition-tracker/actions/workflows/check-stock.yml/runs?per_page=12";
+  const GH = "https://api.github.com/repos/sanketmuchhala/rtx-tracker/actions/workflows/check-stock.yml/runs?per_page=12";
   let githubFetchedAt = 0;
   const fmt = (value) => value ? new Date(value).toLocaleString(undefined, {dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"}) + " UTC" : "—";
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const age = (value) => { if (!value) return "No check recorded"; const m = Math.max(0, Math.floor((Date.now()-Date.parse(value))/60000)); return m < 1 ? "less than a minute ago" : `${m} minute${m===1?"":"s"} ago`; };
   async function loadRailway() {
     const utcDate=new Date().toISOString().slice(0,10);
-    document.getElementById("today-dataset").href=`https://raw.githubusercontent.com/sanketmuchhala/rtx-5090-founders-edition-tracker/main/data/check-history/${utcDate}.csv`;
+    document.getElementById("today-dataset").href=`https://raw.githubusercontent.com/sanketmuchhala/rtx-tracker/main/data/check-history/${utcDate}.csv`;
     const [ops, status] = await Promise.all([fetch(`${API}/api/ops/status`,{cache:"no-store"}),fetch(`${API}/api/status`,{cache:"no-store"})]);
     if (!ops.ok || !status.ok) throw new Error("Railway API returned an error");
     const data=await ops.json(), latest=await status.json();
