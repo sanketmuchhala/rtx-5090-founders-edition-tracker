@@ -31,6 +31,7 @@
   --bar-soldout: #fca5a5;
   --bar-unknown: #e5e7eb;
   --bar-neutral: #d1d5db;
+  --forecast-mark: #0d9488;
 
   --radius: 8px;
   --radius-sm: 6px;
@@ -549,6 +550,11 @@ code {
   transition: background-color 100ms linear;
 }
 .forecast-wave-bar:nth-child(even) { opacity: .92; }
+.forecast-wave-bar.is-top-prediction {
+  background-color: var(--forecast-mark) !important;
+  opacity: 1;
+  box-shadow: 0 0 0 1px rgb(13 148 136 / 22%);
+}
 .forecast-bars:focus-visible { outline: 2px solid var(--green-bar); outline-offset: 3px; border-radius: 3px; }
 .forecast-chart-hint { margin: 9px 0 0; color: var(--text-muted); font-size: 11px; line-height: 1.45; }
 

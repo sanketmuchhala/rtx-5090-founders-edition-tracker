@@ -574,9 +574,11 @@
       const fraction = point - left;
       return probOf(rows[left]) + (probOf(rows[right]) - probOf(rows[left])) * fraction;
     });
-    barsEl.innerHTML = values.map((value) => {
+    barsEl.innerHTML = values.map((value, i) => {
       const height = 0.12 + (value / maxP) * 0.70;
-      return `<span class="forecast-wave-bar" aria-hidden="true" style="transform:scaleY(${height});background-color:${colorAt(0)}"></span>`;
+      const dayIndex = Math.round((i / (barCount - 1)) * (rows.length - 1));
+      const predictionMark = dayIndex === bestIndex ? " is-top-prediction" : "";
+      return `<span class="forecast-wave-bar${predictionMark}" aria-hidden="true" style="transform:scaleY(${height});background-color:${colorAt(0)}"></span>`;
     }).join("");
     barsEl.classList.remove("is-loading");
     barsEl.setAttribute("aria-busy", "false");
