@@ -1,14 +1,14 @@
 {
-  "last_checked": "2026-12-09T00:51:23.409798+00:00",
-  "source": "manual-check",
+  "last_checked": "2026-12-09T00:54:50.509865+00:00",
+  "source": "github-action",
   "evidence": {
     "nvidia": {
-      "status": "unknown",
+      "status": "sold_out",
       "sku": "NVGFT590",
       "url": "https://marketplace.nvidia.com/en-us/consumer/graphics-cards/geforce-rtx-5090-founders-edition/",
       "price_usd": null,
       "verified": false,
-      "detail": "Retailer check unavailable (TimeoutError)"
+      "detail": "Retailer reports this SKU is out of stock"
     },
     "best_buy": {
       "status": "unknown",
@@ -19,7 +19,7 @@
       "detail": "Retailer check unavailable (TimeoutError)"
     }
   },
-  "nvidia": "unknown",
+  "nvidia": "sold_out",
   "price_nvidia_usd": null,
   "best_buy": "unknown",
   "price_best_buy_usd": null
